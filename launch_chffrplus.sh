@@ -25,6 +25,39 @@ function agnos_init {
   fi
 }
 
+
+jve_copy_if_diff() {
+  local src="$1"
+  local dst="$2"
+  if [ ! -f "$src" ]; then
+    return 0
+  fi
+  mkdir -p "$(dirname "$dst")"
+  if [ ! -f "$dst" ] || ! cmp -s "$src" "$dst"; then
+    cp "$src" "$dst"
+    echo "jvePilot overlay: $dst"
+    case "$dst" in
+      *.h)
+        # Panda safety is compiled in. A stock prebuilt image would keep blocking ACC On.
+        rm -f "$DIR/prebuilt"
+        echo "jvePilot: safety changed, panda will rebuild once"
+        ;;
+    esac
+  fi
+}
+
+jve_apply_overlay() {
+  local src="$DIR/jvePilot/overlay"
+  if [ ! -d "$DIR/opendbc_repo/opendbc/car/chrysler" ]; then
+    echo "jvePilot overlay skipped: opendbc submodule not ready"
+    return 0
+  fi
+  jve_copy_if_diff "$src/opendbc/car/chrysler/carcontroller.py" "$DIR/opendbc_repo/opendbc/car/chrysler/carcontroller.py"
+  jve_copy_if_diff "$src/opendbc/car/chrysler/chryslercan.py" "$DIR/opendbc_repo/opendbc/car/chrysler/chryslercan.py"
+  jve_copy_if_diff "$src/opendbc/safety/modes/chrysler.h" "$DIR/opendbc_repo/opendbc/safety/modes/chrysler.h"
+  jve_copy_if_diff "$src/opendbc/safety/modes/chrysler_cusw.h" "$DIR/opendbc_repo/opendbc/safety/modes/chrysler_cusw.h"
+}
+
 function launch {
   # Remove orphaned git lock if it exists on boot
   [ -f "$DIR/.git/index.lock" ] && rm -f "$DIR/.git/index.lock"
@@ -76,6 +109,9 @@ function launch {
   ln -sfn rednose_repo/rednose rednose
   ln -sfn teleoprtc_repo/teleoprtc teleoprtc
   ln -sfn tinygrad_repo/tinygrad tinygrad
+
+  # jvePilot: patch Chrysler ACC-on, White Panda bits, and parking relax into the submodule before build
+  jve_apply_overlay
 
   # hardware specific init
   if [ -f /AGNOS ]; then

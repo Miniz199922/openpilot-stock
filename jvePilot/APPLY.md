@@ -1,25 +1,18 @@
-# Apply jvePilot beta features on 1.0
+# jvePilot on openpilot 1.0
 
-After installing this branch (or official 1.0), SSH in and run:
+This branch is stock openpilot 1.0 plus a boot overlay. You do not edit files on the comma.
 
-```bash
-cd /data/openpilot
-# Pull helpers
-git clone --depth 1 -b jvePilot-1.0 https://github.com/Miniz199922/openpilot-stock.git /tmp/jve
-cp -r /tmp/jve/jvePilot .
+Install:
 
-# Add ACC_OnOff support
-cp jvePilot/chryslercan_additions.py opendbc_repo/opendbc/car/chrysler/
-# Then in carcontroller.py, add the auto-ACC block that calls:
-# from jvePilot.chryslercan_additions import create_wheel_buttons_command
-# and sends ["ACC_OnOff"] on start (see old beta wheel_button_control)
+https://installer.comma.ai/Miniz199922/openpilot-stock/jvePilot-1.0
 
-sudo reboot
-```
+The first boot compiles the panda safety change. That is slower than a normal reboot. Later boots are normal.
 
-Core auto-ACC logic from beta:
-```python
-if self.auto_enable_acc and self.frame < 500 and self.frame % 5 == 0:
-    if not CS.out.cruiseState.available:
-        buttons_to_press.append("ACC_OnOff")
-```
+What the overlay turns on:
+
+- ACC On by itself for the first 5 seconds after openpilot starts, until the car reports ACC available.
+- White Panda bits on the LKAS message. WP stays active only while openpilot actually wants the wheel.
+- LKAS released in reverse, under 3 mph, and in a slow parking turn (under 8 mph and more than 45 degrees of steering).
+- The Jeep LKAS icon follows the beta colors: commanding vs relaxed.
+
+The 1.0 driving model is unchanged. Autospeed stays on. This does not port brake-hold, auto-follow, or ACC eco.

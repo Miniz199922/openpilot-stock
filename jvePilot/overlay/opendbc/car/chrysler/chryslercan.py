@@ -1,0 +1,129 @@
+from opendbc.car import structs
+from opendbc.car.crc import CRC8J1850
+from opendbc.car.chrysler.values import CUSW_CARS, RAM_CARS
+
+VisualAlert = structs.CarControl.HUDControl.VisualAlert
+
+# White Panda bits on LKAS_COMMAND byte 0. Stock 1.0 DBC has no names for these,
+# so they are stamped after packing. Bit 7 is WP_CONTROL, bit 6 is WP_ACTIVE.
+# Torque lives in bits 2-0, LKAS_CONTROL_BIT is bit 4, so these do not overlap.
+WP_CONTROL_MASK = 0x80
+WP_ACTIVE_MASK = 0x40
+
+
+def create_lkas_hud(packer, CP, lkas_active, hud_alert, hud_count, car_model, auto_high_beam,
+                    lat_available=False, cruise_available=False):
+  # LKAS_HUD - Controls what lane-keeping icon is displayed
+  #
+  # == Color ==
+  # 0 hidden?
+  # 1 white
+  # 2 green
+  # 3 ldw / jvePilot "relaxed" (lat available, not commanding)
+  #
+  # Beta cluster mapping used by jvePilot: commanding stays 2, relaxed-but-ready
+  # is 3, cruise-only is 1. That is the orange/green handoff on this Jeep.
+
+  # == Lines ==
+  # 03 white Lines
+  # 04 grey lines
+  # 09 left lane close
+  # 0A right lane close
+  # 0B left Lane very close
+  # 0C right Lane very close
+  # 0D left lane cross
+  # 0E right lane cross
+
+  # == Alerts ==
+  # 7 Normal
+  # 6 lane departure place hands on wheel
+
+  color = 2 if lkas_active else 1
+  lines = 3 if lkas_active else 0
+  alerts = 7 if lkas_active else 0
+
+  if hud_count < (1 * 4):  # first 3 seconds, 4Hz
+    alerts = 1
+
+  if hud_alert in (VisualAlert.ldw, VisualAlert.steerRequired):
+    color = 4
+    lines = 0
+    alerts = 6
+  elif not lkas_active:
+    if lat_available:
+      color = 3
+    elif cruise_available:
+      color = 1
+    else:
+      color = 0
+
+  values = {
+    "LKAS_ICON_COLOR": color,
+    "CAR_MODEL": car_model,
+    "LKAS_LANE_LINES": lines,
+    "LKAS_ALERTS": alerts if CP.carFingerprint not in CUSW_CARS else 0,  # TODO: HUD behavior not yet understood for CUSW
+  }
+
+  if CP.carFingerprint in RAM_CARS:
+    values['AUTO_HIGH_BEAM_ON'] = auto_high_beam
+
+  return packer.make_can_msg("DAS_6", 0, values)
+
+
+def create_lkas_command(packer, CP, apply_torque, lkas_control_bit):
+  # LKAS_COMMAND Lane-keeping signal to turn the wheel
+  enabled_val = 2 if CP.carFingerprint in RAM_CARS else 1
+  values = {
+    "STEERING_TORQUE": apply_torque,
+    "LKAS_CONTROL_BIT": enabled_val if lkas_control_bit else 0,
+  }
+  return packer.make_can_msg("LKAS_COMMAND", 0, values)
+
+
+def apply_white_panda_bits(msg, wp_active):
+  """Set WP_CONTROL and WP_ACTIVE, then recompute the Chrysler checksum."""
+  addr, dat, bus = msg
+  if not dat:
+    return msg
+  raw = bytearray(dat)
+  raw[0] |= WP_CONTROL_MASK
+  if wp_active:
+    raw[0] |= WP_ACTIVE_MASK
+  else:
+    raw[0] &= ~WP_ACTIVE_MASK & 0xFF
+  raw[-1] = chrysler_checksum(addr, None, raw) & 0xFF
+  return addr, bytes(raw), bus
+
+
+def create_cruise_buttons(packer, frame, bus, cancel=False, resume=False, acc_on=False):
+  values = {
+    "ACC_Cancel": cancel,
+    "ACC_Resume": resume,
+    "ACC_OnOff": acc_on,
+    "COUNTER": frame % 0x10,
+  }
+  return packer.make_can_msg("CRUISE_BUTTONS", bus, values)
+
+
+def chrysler_checksum(address: int, sig, d: bytearray) -> int:
+  # standard CRC-8 SAE J1850 (poly 0x1D, init 0xFF, final XOR 0xFF)
+  crc = 0xFF
+  for i in range(len(d) - 1):
+    crc ^= d[i]
+    crc = CRC8J1850[crc]
+  return crc ^ 0xFF
+
+
+def fca_giorgio_checksum(address: int, sig, d: bytearray) -> int:
+  crc = 0
+  for i in range(len(d) - 1):
+    crc ^= d[i]
+    crc = CRC8J1850[crc]
+  if address == 0xDE:
+    return crc ^ 0x10
+  elif address == 0x106:
+    return crc ^ 0xF6
+  elif address == 0x122:
+    return crc ^ 0xF1
+  else:
+    return crc ^ 0x0A
