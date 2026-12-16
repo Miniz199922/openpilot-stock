@@ -93,7 +93,9 @@ class LatControlTorque(LatControl):
       # White Panda holds the EPS at ~65 kph below 39 mph. The stock low-speed
       # gain (up to 250) assumes a weak EPS and bangs the wheel. Use the gain
       # that matches the spoofed speed, same idea as the beta's mild PID.
-      pid_speed = 18.0 if CS.vEgo < 17.0 else CS.vEgo
+      # Stock gain under 39 mph is 30 to 250 and hunts. The 40 mph gain barely
+      # steers. 5 m/s is a gain of about 11, close to the old beta and enough to follow.
+      pid_speed = CS.vEgo if CS.vEgo >= 17.0 else max(CS.vEgo, 5.0)
       output_lataccel = self.pid.update(pid_log.error, speed=pid_speed, feedforward=ff, freeze_integrator=freeze_integrator)
       output_torque = self.torque_from_lateral_accel(output_lataccel, self.torque_params)
 

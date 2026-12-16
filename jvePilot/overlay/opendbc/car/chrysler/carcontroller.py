@@ -8,7 +8,7 @@ from opendbc.car.interfaces import CarControllerBase
 GearShifter = structs.CarState.GearShifter
 
 # 3 mph. Below this, LKAS/White Panda stays off (creep and parking).
-JVE_CRAWL_SPEED = 3.0 * 0.44704
+JVE_CRAWL_SPEED = 2.0 * 0.44704
 # Parking-lot turn: under 8 mph with the wheel already well off center.
 # A normal street corner is faster or a smaller angle, so LKAS stays on there.
 JVE_PARK_SPEED = 8.0 * 0.44704
@@ -70,9 +70,7 @@ class CarController(CarControllerBase):
     # HUD alerts
     if self.frame % 25 == 0:
       if CS.lkas_car_model != -1:
-        lat_available = (bool(CC.enabled) and not self._is_reverse(CS)
-                         and not bool(CS.out.seatbeltUnlatched)
-                         and CS.out.gearShifter == GearShifter.drive)
+        lat_available = not relax and CS.out.gearShifter == GearShifter.drive
         cruise_available = bool(CS.out.cruiseState.available)
         can_sends.append(chryslercan.create_lkas_hud(
           self.packer, self.CP, lkas_active, CC.hudControl.visualAlert,
