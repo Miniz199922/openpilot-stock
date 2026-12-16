@@ -50,12 +50,8 @@ def create_lkas_hud(packer, CP, lkas_active, hud_alert, hud_count, car_model, au
     lines = 0
     alerts = 6
   elif not lkas_active:
-    if lat_available:
-      color = 3
-    elif cruise_available:
-      color = 1
-    else:
-      color = 0
+    # Color 3 is a lane-departure warning on this Jeep. White means off.
+    color = 1 if cruise_available else 0
 
   values = {
     "LKAS_ICON_COLOR": color,

@@ -81,12 +81,17 @@ class CarController(CarControllerBase):
     # steering
     if self.frame % self.params.STEER_STEP == 0:
 
-      # Spoof the EPS speed as soon as ACC is on in Drive, before asking it to steer.
-      # Turning the LKAS bit on at the same time faults the EPS under 39 mph,
-      # because it still sees the real low speed for a moment.
+      # Spoof only while we actually want to steer. Under 2 mph, in a parking
+      # turn, in reverse, or with the belt off, leave the EPS at real speed
+      # so the wheel goes light the same way it does in reverse.
       acc_ready = ((bool(CC.enabled) or bool(CS.out.cruiseState.available))
                    and not self._is_reverse(CS) and not bool(CS.out.seatbeltUnlatched))
-      if acc_ready:
+      if CS.out.vEgo < 16.0:
+        self.wp_speed = True
+      elif CS.out.vEgo > 18.0:
+        self.wp_speed = False
+      want_wp = acc_ready and self.wp_speed and not relax
+      if want_wp:
         if self.wp_on_since is None:
           self.wp_on_since = self.frame
       else:
@@ -107,14 +112,13 @@ class CarController(CarControllerBase):
       apply_torque = apply_meas_steer_torque_limits(new_torque, self.apply_torque_last, CS.out.steeringTorqueEps, self.params)
       if not lkas_wanted or not lkas_control_bit:
         apply_torque = 0
+      # The EPS is being told it is at 40 mph. Full torque at a real 8 mph
+      # drives the wheel past the path. Ease it off only at parking-lot speed.
+      if want_wp and CS.out.vEgo < 12.0:
+        apply_torque = int(apply_torque * max(0.35, CS.out.vEgo / 9.0))
       self.apply_torque_last = apply_torque
 
-      # Only spoof under the stock cutoff. Above ~40 mph the EPS uses real speed.
-      if CS.out.vEgo < 16.0:
-        self.wp_speed = True
-      elif CS.out.vEgo > 18.0:
-        self.wp_speed = False
-      wp_active = acc_ready and self.wp_speed
+      wp_active = want_wp
       lkas_msg = chryslercan.create_lkas_command(self.packer, self.CP, int(apply_torque), lkas_control_bit)
       can_sends.append(chryslercan.apply_white_panda_bits(lkas_msg, wp_active))
 
