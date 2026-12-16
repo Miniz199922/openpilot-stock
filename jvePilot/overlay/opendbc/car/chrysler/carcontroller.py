@@ -19,8 +19,6 @@ JVE_ACC_ON_FRAMES = 500
 # Jeep EPS accepts LKAS on its own above ~39 mph. Spoof only below that.
 JVE_SPOOF_ON = 16.0    # 36 mph
 JVE_SPOOF_OFF = 18.0   # 40 mph
-# 100 Hz. Give up waiting for a calibration sample after this.
-JVE_CAL_WAIT_FRAMES = 1500
 
 
 class CarController(CarControllerBase):
@@ -44,26 +42,31 @@ class CarController(CarControllerBase):
     self.params = CarControllerParams(CP)
 
   def _calibration_done(self):
-    """LKAS stays off until the camera calibration status is calibrated."""
+    """LKAS stays off only while 1.0 reports the camera is not calibrated.
+
+    Version 1.0 publishes extrinsicsCalibration. liveCalibration is not that
+    status, so blocking on it left LKAS off after training had finished.
+    """
     if self._cal_failed:
       return True
     if self._cal_sm is None:
       try:
-        from openpilot.cereal import log, messaging
-        self._cal_status = log.LiveCalibrationData.Status.calibrated
-        self._cal_sm = messaging.SubMaster(['liveCalibration'])
+        from openpilot.cereal import log
+        import openpilot.cereal.messaging as messaging
+        self._cal_status = log.ExtrinsicsCalibration.Status.calibrated
+        self._cal_sm = messaging.SubMaster(['extrinsicsCalibration'])
       except Exception:
         self._cal_failed = True
         return True
     try:
       self._cal_sm.update(0)
-      if self._cal_sm.seen['liveCalibration']:
-        return self._cal_sm['liveCalibration'].calStatus == self._cal_status
+      if self._cal_sm.seen['extrinsicsCalibration']:
+        return self._cal_sm['extrinsicsCalibration'].calStatus == self._cal_status
     except Exception:
       self._cal_failed = True
       return True
-    # No sample yet. Stay off briefly, then don't wedge LKAS off forever.
-    return self.frame > JVE_CAL_WAIT_FRAMES
+    # No sample yet. Do not hold LKAS off on a missing message.
+    return True
 
   def update(self, CC, CS, now_nanos):
     can_sends = []
@@ -74,7 +77,7 @@ class CarController(CarControllerBase):
     lkas_wanted = calibrated and (bool(CC.enabled) or bool(CS.out.cruiseState.available)) and not relax
     lkas_active = lkas_wanted and self.lkas_control_bit_prev
 
-    # cruise buttons
+    # cruise buttons. Not gated on calibration, so ACC still comes on at start.
     if (self.frame - self.last_button_frame) * DT_CTRL > 0.05:
       das_bus = 2 if self.CP.carFingerprint in RAM_CARS else 0
 
