@@ -29,6 +29,7 @@ class CarController(CarControllerBase):
     self.lkas_control_bit_prev = False
     self.last_button_frame = 0
     self.wp_on_since = None
+    self.wp_speed = True
     # On by default. There is no jvePilot params key on stock 1.0.
     self.auto_enable_acc = True
 
@@ -69,7 +70,9 @@ class CarController(CarControllerBase):
     # HUD alerts
     if self.frame % 25 == 0:
       if CS.lkas_car_model != -1:
-        lat_available = bool(CC.enabled) and not self._is_reverse(CS)
+        lat_available = (bool(CC.enabled) and not self._is_reverse(CS)
+                         and not bool(CS.out.seatbeltUnlatched)
+                         and CS.out.gearShifter == GearShifter.drive)
         cruise_available = bool(CS.out.cruiseState.available)
         can_sends.append(chryslercan.create_lkas_hud(
           self.packer, self.CP, lkas_active, CC.hudControl.visualAlert,
@@ -106,14 +109,14 @@ class CarController(CarControllerBase):
       apply_torque = apply_meas_steer_torque_limits(new_torque, self.apply_torque_last, CS.out.steeringTorqueEps, self.params)
       if not lkas_wanted or not lkas_control_bit:
         apply_torque = 0
-      # EPS is told the car is at ~40 mph. Full torque at parking-lot speed
-      # bangs the wheel lock to lock instead of following the lane.
-      spoof_ms = 65.0 / 3.6
-      if CS.out.vEgo < spoof_ms:
-        apply_torque = int(apply_torque * max(0.15, CS.out.vEgo / spoof_ms))
       self.apply_torque_last = apply_torque
 
-      wp_active = acc_ready
+      # Only spoof under the stock cutoff. Above ~40 mph the EPS uses real speed.
+      if CS.out.vEgo < 16.0:
+        self.wp_speed = True
+      elif CS.out.vEgo > 18.0:
+        self.wp_speed = False
+      wp_active = acc_ready and self.wp_speed
       lkas_msg = chryslercan.create_lkas_command(self.packer, self.CP, int(apply_torque), lkas_control_bit)
       can_sends.append(chryslercan.apply_white_panda_bits(lkas_msg, wp_active))
 
