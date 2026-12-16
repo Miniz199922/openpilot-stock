@@ -83,7 +83,8 @@ class CarController(CarControllerBase):
       # Spoof the EPS speed as soon as ACC is on in Drive, before asking it to steer.
       # Turning the LKAS bit on at the same time faults the EPS under 39 mph,
       # because it still sees the real low speed for a moment.
-      acc_ready = (bool(CC.enabled) or bool(CS.out.cruiseState.available)) and not self._is_reverse(CS)
+      acc_ready = ((bool(CC.enabled) or bool(CS.out.cruiseState.available))
+                   and not self._is_reverse(CS) and not bool(CS.out.seatbeltUnlatched))
       if acc_ready:
         if self.wp_on_since is None:
           self.wp_on_since = self.frame
@@ -105,6 +106,11 @@ class CarController(CarControllerBase):
       apply_torque = apply_meas_steer_torque_limits(new_torque, self.apply_torque_last, CS.out.steeringTorqueEps, self.params)
       if not lkas_wanted or not lkas_control_bit:
         apply_torque = 0
+      # EPS is told the car is at ~40 mph. Full torque at parking-lot speed
+      # bangs the wheel lock to lock instead of following the lane.
+      spoof_ms = 65.0 / 3.6
+      if CS.out.vEgo < spoof_ms:
+        apply_torque = int(apply_torque * max(0.15, CS.out.vEgo / spoof_ms))
       self.apply_torque_last = apply_torque
 
       wp_active = acc_ready
@@ -125,7 +131,7 @@ class CarController(CarControllerBase):
 
   def _relax_wheel(self, CS):
     """Wheel stays light in reverse, at a crawl, and in a slow parking turn."""
-    if self._is_reverse(CS):
+    if self._is_reverse(CS) or bool(CS.out.seatbeltUnlatched):
       return True
     angle = abs(CS.out.steeringAngleDeg)
     if angle > JVE_HARD_ANGLE:
