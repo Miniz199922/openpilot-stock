@@ -57,7 +57,7 @@ def create_lkas_hud(packer, CP, lkas_active, hud_alert, hud_count, car_model, au
     "LKAS_ICON_COLOR": color,
     "CAR_MODEL": car_model,
     "LKAS_LANE_LINES": lines,
-    "LKAS_ALERTS": alerts if CP.carFingerprint not in CUSW_CARS else 0,  # TODO: HUD behavior not yet understood for CUSW
+    "LKAS_ALERTS": alerts if CP.carFingerprint not in CUSW_CARS else 0,
   }
 
   if CP.carFingerprint in RAM_CARS:
@@ -67,7 +67,6 @@ def create_lkas_hud(packer, CP, lkas_active, hud_alert, hud_count, car_model, au
 
 
 def create_lkas_command(packer, CP, apply_torque, lkas_control_bit):
-  # LKAS_COMMAND Lane-keeping signal to turn the wheel
   enabled_val = 2 if CP.carFingerprint in RAM_CARS else 1
   values = {
     "STEERING_TORQUE": apply_torque,
@@ -77,16 +76,14 @@ def create_lkas_command(packer, CP, apply_torque, lkas_control_bit):
 
 
 def apply_white_panda_bits(msg, wp_active):
-  """Set WP_CONTROL and WP_ACTIVE, then recompute the Chrysler checksum."""
+  """Stamp the spoof bits only while the spoof is wanted. Above the EPS floor the stock message is sent unchanged."""
+  if not wp_active:
+    return msg
   addr, dat, bus = msg
   if not dat:
     return msg
   raw = bytearray(dat)
-  raw[0] |= WP_CONTROL_MASK
-  if wp_active:
-    raw[0] |= WP_ACTIVE_MASK
-  else:
-    raw[0] &= ~WP_ACTIVE_MASK & 0xFF
+  raw[0] |= WP_CONTROL_MASK | WP_ACTIVE_MASK
   raw[-1] = chrysler_checksum(addr, None, raw) & 0xFF
   return addr, bytes(raw), bus
 
@@ -102,7 +99,6 @@ def create_cruise_buttons(packer, frame, bus, cancel=False, resume=False, acc_on
 
 
 def chrysler_checksum(address: int, sig, d: bytearray) -> int:
-  # standard CRC-8 SAE J1850 (poly 0x1D, init 0xFF, final XOR 0xFF)
   crc = 0xFF
   for i in range(len(d) - 1):
     crc ^= d[i]
