@@ -28,6 +28,7 @@ class CarController(CarControllerBase):
     self.last_lkas_falling_edge = 0
     self.lkas_control_bit_prev = False
     self.last_button_frame = 0
+    self.wp_on_since = None
     # On by default. There is no jvePilot params key on stock 1.0.
     self.auto_enable_acc = True
 
@@ -79,11 +80,21 @@ class CarController(CarControllerBase):
     # steering
     if self.frame % self.params.STEER_STEP == 0:
 
-      # No 39 mph gate. White Panda is engaged whenever ACC is on.
-      lkas_control_bit = bool(lkas_wanted)
+      # Spoof the EPS speed as soon as ACC is on in Drive, before asking it to steer.
+      # Turning the LKAS bit on at the same time faults the EPS under 39 mph,
+      # because it still sees the real low speed for a moment.
+      acc_ready = (bool(CC.enabled) or bool(CS.out.cruiseState.available)) and not self._is_reverse(CS)
+      if acc_ready:
+        if self.wp_on_since is None:
+          self.wp_on_since = self.frame
+      else:
+        self.wp_on_since = None
+      wp_ready = self.wp_on_since is not None and (self.frame - self.wp_on_since) > 150
+
+      lkas_control_bit = bool(lkas_wanted) and wp_ready
 
       # EPS faults if LKAS re-enables too quickly
-      lkas_control_bit = lkas_control_bit and (self.frame - self.last_lkas_falling_edge > 200)
+      lkas_control_bit = lkas_control_bit and (self.frame - self.last_lkas_falling_edge > 50)
 
       if not lkas_control_bit and self.lkas_control_bit_prev:
         self.last_lkas_falling_edge = self.frame
@@ -96,7 +107,7 @@ class CarController(CarControllerBase):
         apply_torque = 0
       self.apply_torque_last = apply_torque
 
-      wp_active = bool(lkas_wanted and lkas_control_bit)
+      wp_active = acc_ready
       lkas_msg = chryslercan.create_lkas_command(self.packer, self.CP, int(apply_torque), lkas_control_bit)
       can_sends.append(chryslercan.apply_white_panda_bits(lkas_msg, wp_active))
 
