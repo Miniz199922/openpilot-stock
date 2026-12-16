@@ -106,6 +106,7 @@ class ModelRenderer(Widget):
 
     # Draw elements
     self._draw_lane_lines()
+    self._draw_blindspots()
     self._draw_path()
 
     if render_lead_indicator and radar_state:
@@ -254,6 +255,30 @@ class ModelRenderer(Widget):
       alpha = np.clip(1.0 - self._road_edge_stds[i], 0.0, 1.0)
       color = rl.Color(255, 0, 0, int(alpha * 255))
       draw_polygon(self._rect, road_edge.projected_points, color)
+
+  def _draw_blindspots(self):
+    """Paint the lane line on a side red when that blind spot has a car. Same cue as the beta."""
+    if not ui_state.received_since_started("carState"):
+      return
+    cs = ui_state.sm["carState"]
+    # Lane line 1 is left, 2 is right. Positive y is left.
+    for active, line_idx, fallback_y in (
+      (bool(cs.leftBlindspot), 1, 1.8),
+      (bool(cs.rightBlindspot), 2, -1.8),
+    ):
+      if not active:
+        continue
+      line = self._lane_lines[line_idx].raw_points
+      if line.shape[0] < 2:
+        if self._path.raw_points.shape[0] < 2:
+          continue
+        line = self._path.raw_points.copy()
+        line[:, 1] = line[:, 1] + fallback_y
+      max_distance = float(np.clip(line[-1, 0], 12.0, 45.0))
+      max_idx = self._get_path_length_idx(line[:, 0], max_distance)
+      poly = self._map_line_to_polygon(line, 0.18, 0.0, max_idx, max_distance)
+      if poly.size:
+        draw_polygon(self._rect, poly, rl.Color(255, 32, 32, 220))
 
   def _draw_path(self):
     if not self._path.projected_points.size:
