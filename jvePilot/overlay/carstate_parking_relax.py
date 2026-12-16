@@ -12,7 +12,8 @@ try:
 except Exception:
   backward = False
 
-low_speed_and_turning = ret.vEgoRaw < 1.5 and abs(ret.steeringAngleDeg) > 45
+# 4 mph (1.788 m/s) + turning more than 45 degrees
+low_speed_and_turning = ret.vEgoRaw < 1.788 and abs(ret.steeringAngleDeg) > 45
 
 ret.steerFaultTemporary = (
   cp.vl["EPS_2"]["LKAS_TEMPORARY_FAULT"] == 1 or
