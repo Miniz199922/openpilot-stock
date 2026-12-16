@@ -97,7 +97,9 @@ class Controls:
 
     # Check which actuators can be enabled
     standstill = abs(CS.vEgo) <= max(self.CP.minSteerSpeed, 0.3) or CS.standstill
-    CC.latActive = self.sm['selfdriveState'].active and not CS.steerFaultTemporary and not CS.steerFaultPermanent and \
+    # LKAS without Set. ACC on and in Drive is enough, same as the old beta.
+    acc_on = bool(CS.cruiseState.available) and CS.gearShifter == car.CarState.GearShifter.drive
+    CC.latActive = (self.sm['selfdriveState'].active or acc_on) and not CS.steerFaultTemporary and not CS.steerFaultPermanent and \
                    (not standstill or self.CP.steerAtStandstill)
     CC.longActive = CC.enabled and not any(e.overrideLongitudinal for e in self.sm['onroadEvents']) and self.CP.openpilotLongitudinalControl
 

@@ -93,7 +93,14 @@ static void chrysler_rx_hook(const CANPacket_t *msg) {
   const unsigned int das_3_bus = (safety_setup.chrysler_platform == CHRYSLER_PACIFICA) ? 0U : 2U;
   if (msg_matches(msg, chrysler_get_addrs()->DAS_3, das_3_bus)) {
     bool cruise_engaged = GET_BIT(msg, 21U);
-    pcm_cruise_check(cruise_engaged);
+    bool cruise_available = GET_BIT(msg, 20U);
+    // jvePilot: LKAS on whenever ACC is on, without pressing Set.
+    if (cruise_engaged || cruise_available) {
+      enter_controls();
+      safety.cruise_engaged_prev = true;
+    } else {
+      pcm_cruise_check(false);
+    }
   }
 
   // TODO: use the same message for both

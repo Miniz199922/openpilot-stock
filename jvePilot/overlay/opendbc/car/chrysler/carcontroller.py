@@ -38,7 +38,10 @@ class CarController(CarControllerBase):
     can_sends = []
 
     relax = self._relax_wheel(CS)
-    lkas_active = CC.latActive and self.lkas_control_bit_prev and not relax
+    # ACC on means LKAS on, including under 39 mph. White Panda removes the EPS floor.
+    # Set is not required. Available ACC is enough, same as the old beta.
+    lkas_wanted = (bool(CC.enabled) or bool(CS.out.cruiseState.available)) and not relax
+    lkas_active = lkas_wanted and self.lkas_control_bit_prev
 
     # cruise buttons
     if (self.frame - self.last_button_frame) * DT_CTRL > 0.05:
@@ -76,23 +79,8 @@ class CarController(CarControllerBase):
     # steering
     if self.frame % self.params.STEER_STEP == 0:
 
-      # TODO: can we make this more sane? why is it different for all the cars?
-      lkas_control_bit = self.lkas_control_bit_prev
-      if relax:
-        lkas_control_bit = False
-      elif CS.out.vEgo > self.CP.minSteerSpeed or (CC.latActive and CS.out.vEgo >= JVE_CRAWL_SPEED):
-        # Below the stock ~min speed the car ignores LKAS unless White Panda
-        # is told to engage. Open that gate only while lateral is actually wanted.
-        lkas_control_bit = True
-      elif self.CP.flags & ChryslerFlags.HIGHER_MIN_STEERING_SPEED:
-        if CS.out.vEgo < (self.CP.minSteerSpeed - 3.0):
-          lkas_control_bit = False
-      elif self.CP.carFingerprint in RAM_CARS:
-        if CS.out.vEgo < (self.CP.minSteerSpeed - 0.5):
-          lkas_control_bit = False
-      elif self.CP.carFingerprint in CUSW_CARS:
-        if CS.out.vEgo < (self.CP.minSteerSpeed - 2.0):
-          lkas_control_bit = False
+      # No 39 mph gate. White Panda is engaged whenever ACC is on.
+      lkas_control_bit = bool(lkas_wanted)
 
       # EPS faults if LKAS re-enables too quickly
       lkas_control_bit = lkas_control_bit and (self.frame - self.last_lkas_falling_edge > 200)
@@ -104,11 +92,11 @@ class CarController(CarControllerBase):
       # steer torque
       new_torque = int(round(CC.actuators.torque * self.params.STEER_MAX))
       apply_torque = apply_meas_steer_torque_limits(new_torque, self.apply_torque_last, CS.out.steeringTorqueEps, self.params)
-      if not lkas_active or not lkas_control_bit or relax:
+      if not lkas_wanted or not lkas_control_bit:
         apply_torque = 0
       self.apply_torque_last = apply_torque
 
-      wp_active = bool(CC.latActive and lkas_control_bit and not relax)
+      wp_active = bool(lkas_wanted and lkas_control_bit)
       lkas_msg = chryslercan.create_lkas_command(self.packer, self.CP, int(apply_torque), lkas_control_bit)
       can_sends.append(chryslercan.apply_white_panda_bits(lkas_msg, wp_active))
 
