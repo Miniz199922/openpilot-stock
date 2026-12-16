@@ -2,21 +2,25 @@ from opendbc.can import CANPacker
 from opendbc.car import Bus, DT_CTRL, structs
 from opendbc.car.lateral import apply_meas_steer_torque_limits
 from opendbc.car.chrysler import chryslercan
-from opendbc.car.chrysler.values import CUSW_CARS, RAM_CARS, CarControllerParams, ChryslerFlags
+from opendbc.car.chrysler.values import RAM_CARS, CarControllerParams
 from opendbc.car.interfaces import CarControllerBase
 
 GearShifter = structs.CarState.GearShifter
 
-# 3 mph. Below this, LKAS/White Panda stays off (creep and parking).
+# 2 mph. Below this, LKAS/White Panda stays off (creep and parking).
 JVE_CRAWL_SPEED = 2.0 * 0.44704
 # Parking-lot turn: under 8 mph with the wheel already well off center.
-# A normal street corner is faster or a smaller angle, so LKAS stays on there.
 JVE_PARK_SPEED = 8.0 * 0.44704
 JVE_PARK_ANGLE = 45.0
 # Hard lock. Never command LKAS here.
 JVE_HARD_ANGLE = 180.0
 # First 5 seconds at 100 Hz. Same window the beta used to tap ACC On.
 JVE_ACC_ON_FRAMES = 500
+# Jeep EPS accepts LKAS on its own above ~39 mph. Spoof only below that.
+JVE_SPOOF_ON = 16.0    # 36 mph
+JVE_SPOOF_OFF = 18.0   # 40 mph
+# 100 Hz. Give up waiting for a calibration sample after this.
+JVE_CAL_WAIT_FRAMES = 1500
 
 
 class CarController(CarControllerBase):
@@ -32,35 +36,56 @@ class CarController(CarControllerBase):
     self.wp_speed = True
     # On by default. There is no jvePilot params key on stock 1.0.
     self.auto_enable_acc = True
+    self._cal_sm = None
+    self._cal_status = None
+    self._cal_failed = False
 
     self.packer = CANPacker(dbc_names[Bus.pt])
     self.params = CarControllerParams(CP)
+
+  def _calibration_done(self):
+    """LKAS stays off until the camera calibration status is calibrated."""
+    if self._cal_failed:
+      return True
+    if self._cal_sm is None:
+      try:
+        from openpilot.cereal import log, messaging
+        self._cal_status = log.LiveCalibrationData.Status.calibrated
+        self._cal_sm = messaging.SubMaster(['liveCalibration'])
+      except Exception:
+        self._cal_failed = True
+        return True
+    try:
+      self._cal_sm.update(0)
+      if self._cal_sm.seen['liveCalibration']:
+        return self._cal_sm['liveCalibration'].calStatus == self._cal_status
+    except Exception:
+      self._cal_failed = True
+      return True
+    # No sample yet. Stay off briefly, then don't wedge LKAS off forever.
+    return self.frame > JVE_CAL_WAIT_FRAMES
 
   def update(self, CC, CS, now_nanos):
     can_sends = []
 
     relax = self._relax_wheel(CS)
-    # ACC on means LKAS on, including under 39 mph. White Panda removes the EPS floor.
-    # Set is not required. Available ACC is enough, same as the old beta.
-    lkas_wanted = (bool(CC.enabled) or bool(CS.out.cruiseState.available)) and not relax
+    calibrated = self._calibration_done()
+    # ACC on means LKAS on, including under 39 mph, but not while calibrating.
+    lkas_wanted = calibrated and (bool(CC.enabled) or bool(CS.out.cruiseState.available)) and not relax
     lkas_active = lkas_wanted and self.lkas_control_bit_prev
 
     # cruise buttons
     if (self.frame - self.last_button_frame) * DT_CTRL > 0.05:
       das_bus = 2 if self.CP.carFingerprint in RAM_CARS else 0
 
-      # ACC cancellation
       if CC.cruiseControl.cancel:
         self.last_button_frame = self.frame
         can_sends.append(chryslercan.create_cruise_buttons(self.packer, CS.button_counter + 1, das_bus, cancel=True))
 
-      # ACC resume from standstill
       elif CC.cruiseControl.resume:
         self.last_button_frame = self.frame
         can_sends.append(chryslercan.create_cruise_buttons(self.packer, CS.button_counter + 1, das_bus, resume=True))
 
-      # ACC On at ignition. Stock 1.0 never sends ACC_OnOff, and the panda
-      # used to drop it. Safety is patched to allow byte0 == 0x80 only.
       elif self.auto_enable_acc and self.frame < JVE_ACC_ON_FRAMES and not CS.out.cruiseState.available:
         self.last_button_frame = self.frame
         can_sends.append(chryslercan.create_cruise_buttons(self.packer, CS.button_counter + 1, das_bus, acc_on=True))
@@ -70,7 +95,7 @@ class CarController(CarControllerBase):
     # HUD alerts
     if self.frame % 25 == 0:
       if CS.lkas_car_model != -1:
-        lat_available = not relax and CS.out.gearShifter == GearShifter.drive
+        lat_available = calibrated and not relax and CS.out.gearShifter == GearShifter.drive
         cruise_available = bool(CS.out.cruiseState.available)
         can_sends.append(chryslercan.create_lkas_hud(
           self.packer, self.CP, lkas_active, CC.hudControl.visualAlert,
@@ -80,17 +105,13 @@ class CarController(CarControllerBase):
 
     # steering
     if self.frame % self.params.STEER_STEP == 0:
-
-      # Spoof only while we actually want to steer. Under 2 mph, in a parking
-      # turn, in reverse, or with the belt off, leave the EPS at real speed
-      # so the wheel goes light the same way it does in reverse.
-      acc_ready = ((bool(CC.enabled) or bool(CS.out.cruiseState.available))
-                   and not self._is_reverse(CS) and not bool(CS.out.seatbeltUnlatched))
-      if CS.out.vEgo < 16.0:
+      # Spoof only under the EPS floor. Above ~40 mph the Jeep accepts LKAS
+      # at the real speed, so the command must stay on with the spoof off.
+      if CS.out.vEgo < JVE_SPOOF_ON:
         self.wp_speed = True
-      elif CS.out.vEgo > 18.0:
+      elif CS.out.vEgo > JVE_SPOOF_OFF:
         self.wp_speed = False
-      want_wp = acc_ready and self.wp_speed and not relax
+      want_wp = lkas_wanted and self.wp_speed
       if want_wp:
         if self.wp_on_since is None:
           self.wp_on_since = self.frame
@@ -98,7 +119,11 @@ class CarController(CarControllerBase):
         self.wp_on_since = None
       wp_ready = self.wp_on_since is not None and (self.frame - self.wp_on_since) > 150
 
-      lkas_control_bit = bool(lkas_wanted) and wp_ready
+      if not self.wp_speed or self.lkas_control_bit_prev:
+        lkas_control_bit = bool(lkas_wanted)
+      else:
+        # First enable under the floor waits until the spoof has been on 1.5s.
+        lkas_control_bit = bool(lkas_wanted) and wp_ready
 
       # EPS faults if LKAS re-enables too quickly
       lkas_control_bit = lkas_control_bit and (self.frame - self.last_lkas_falling_edge > 50)
@@ -107,7 +132,6 @@ class CarController(CarControllerBase):
         self.last_lkas_falling_edge = self.frame
       self.lkas_control_bit_prev = lkas_control_bit
 
-      # steer torque
       new_torque = int(round(CC.actuators.torque * self.params.STEER_MAX))
       apply_torque = apply_meas_steer_torque_limits(new_torque, self.apply_torque_last, CS.out.steeringTorqueEps, self.params)
       if not lkas_wanted or not lkas_control_bit:
@@ -118,9 +142,8 @@ class CarController(CarControllerBase):
         apply_torque = int(apply_torque * max(0.35, CS.out.vEgo / 9.0))
       self.apply_torque_last = apply_torque
 
-      wp_active = want_wp
       lkas_msg = chryslercan.create_lkas_command(self.packer, self.CP, int(apply_torque), lkas_control_bit)
-      can_sends.append(chryslercan.apply_white_panda_bits(lkas_msg, wp_active))
+      can_sends.append(chryslercan.apply_white_panda_bits(lkas_msg, want_wp))
 
     self.frame += 1
 
