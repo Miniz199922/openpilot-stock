@@ -18,21 +18,20 @@ STOCK_PATH_GRADIENT = Gradient(
   stops=[0.0, 0.5, 1.0],
 )
 
-# Beta blind-spot stripe. Pure red, solid near the car, gone at the far end.
+# Red band on the lane line. Stays bright through the middle of the screen,
+# then fades. Same weight as the green path so it is actually visible.
 BLIND_PATH_GRADIENT = Gradient(
   start=(0.0, 1.0),
   end=(0.0, 0.0),
   colors=[
-    rl.Color(255, 0, 0, 200),
-    rl.Color(255, 0, 0, 200),
-    rl.Color(255, 0, 0, 100),
-    rl.Color(255, 0, 0, 100),
+    rl.Color(255, 0, 0, 210),
+    rl.Color(255, 0, 0, 210),
+    rl.Color(255, 0, 0, 140),
     rl.Color(255, 0, 0, 0),
   ],
-  stops=[0.0, 0.2, 0.4, 0.8, 1.0],
+  stops=[0.0, 0.45, 0.7, 1.0],
 )
-# Half-width of the stripe, same as beta's +/- 0.2 m on the lane line.
-BLIND_LINE_HALF_WIDTH = 0.2
+BLIND_LINE_HALF_WIDTH = 0.9
 
 
 @dataclass
@@ -123,8 +122,8 @@ class ModelRenderer(Widget):
 
     # Draw elements
     self._draw_lane_lines()
-    self._draw_blindspots()
     self._draw_path()
+    self._draw_blindspots()
 
     if render_lead_indicator and radar_state:
       self._draw_lead_indicator()
@@ -294,7 +293,7 @@ class ModelRenderer(Widget):
         continue
       max_idx = self._get_path_length_idx(line[:, 0], max_distance)
       poly = self._map_line_to_polygon(
-        line, BLIND_LINE_HALF_WIDTH, 0.0, max_idx, max_distance
+        line, BLIND_LINE_HALF_WIDTH, self._path_offset_z, max_idx, max_distance, allow_invert=False
       )
       if poly.size:
         draw_polygon(self._rect, poly, gradient=BLIND_PATH_GRADIENT)
