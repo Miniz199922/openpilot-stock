@@ -31,9 +31,9 @@ BLIND_PATH_GRADIENT = Gradient(
   ],
   stops=[0.0, 0.18, 0.45, 0.8],
 )
-# Green path is +/- 0.9 m. This band starts just outside it.
+# Green path is +/- 0.9 m. Band starts just outside it, half the old width.
 BLIND_INNER = 1.15
-BLIND_OUTER = 2.35
+BLIND_OUTER = 1.75
 BLIND_LINE_HALF_WIDTH = (BLIND_OUTER - BLIND_INNER) / 2.0
 BLIND_CENTER = (BLIND_OUTER + BLIND_INNER) / 2.0
 # Drop the first meters so the band does not shoot into the screen corners.
