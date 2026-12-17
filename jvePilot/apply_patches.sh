@@ -42,10 +42,43 @@ new_upd = old_upd + '''    # jve brake hold state. Steering does not use this.
       if hasattr(structs.CarState.GearShifter, _name):
         _fwd.append(getattr(structs.CarState.GearShifter, _name))
     self.forward_gear = ret.gearShifter in tuple(_fwd)
+    # Jeep ACC drops itself after a few seconds stopped. Keep openpilot
+    # engaged so the hold can keep the brake, same as beta.
+    if self.brake_hold and ret.standstill and self.forward_gear and not ret.cruiseState.enabled:
+      ret.cruiseState.enabled = bool(ret.cruiseState.available)
+      ret.cruiseState.standstill = True
+    try:
+      self.acc_cancel = cp.vl["CRUISE_BUTTONS"]["ACC_Cancel"] == 1
+    except Exception:
+      self.acc_cancel = False
 '''
 if old_init not in t or old_upd not in t:
     sys.exit(0)
 open(p, "w").write(t.replace(old_init, new_init, 1).replace(old_upd, new_upd, 1))
+PY
+fi
+
+# Beta trick: once brake hold is latched, pretend cruise is still on at a
+# stop so the Jeep's 3 second ACC cancel does not drop the hold.
+if [ -f "$CS" ] && ! grep -q "Keep openpilot" "$CS" 2>/dev/null; then
+  python3 - "$CS" << 'PY'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+old = "    self.forward_gear = ret.gearShifter in tuple(_fwd)\n"
+new = old + '''    # Jeep ACC drops itself after a few seconds stopped. Keep openpilot
+    # engaged so the hold can keep the brake, same as beta.
+    if self.brake_hold and ret.standstill and self.forward_gear and not ret.cruiseState.enabled:
+      ret.cruiseState.enabled = bool(ret.cruiseState.available)
+      ret.cruiseState.standstill = True
+    try:
+      self.acc_cancel = cp.vl["CRUISE_BUTTONS"]["ACC_Cancel"] == 1
+    except Exception:
+      self.acc_cancel = False
+'''
+if old not in t:
+    sys.exit(0)
+open(p, "w").write(t.replace(old, new, 1))
 PY
 fi
 

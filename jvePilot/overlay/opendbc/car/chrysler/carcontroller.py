@@ -206,7 +206,7 @@ class CarController(CarControllerBase):
     if CS.brake_hold and (
       not CC.enabled or not CS.out.cruiseState.enabled
       or CS.acc_accelerating or not CS.out.standstill
-      or CC.cruiseControl.cancel
+      or CC.cruiseControl.cancel or bool(getattr(CS, "acc_cancel", False))
       or CS.out.gasPressed or CS.out.brakePressed or not CS.forward_gear
     ):
       CS.brake_hold = False
