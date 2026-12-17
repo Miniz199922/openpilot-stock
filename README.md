@@ -1,5 +1,27 @@
 <div align="center" style="text-align: center;">
 
+<h1>jvePilot 1.0</h1>
+
+<p>
+  <b>openpilot 1.0 for Chrysler, with White Panda support.</b>
+  <br>
+  Jeep Grand Cherokee, Pacifica, and Ram. Stock 1.0 driving. The extras are switches, and they start off.
+</p>
+
+<p>
+  <a href="jvePilot/README.md">What this branch does</a>
+  <span> · </span>
+  <a href="jvePilot/APPLY.md">Install</a>
+  <span> · </span>
+  <a href="RELEASES.md">Release notes</a>
+</p>
+
+</div>
+
+---
+
+<div align="center" style="text-align: center;">
+
 <h1>openpilot</h1>
 
 <p>

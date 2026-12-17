@@ -10,9 +10,19 @@ The first boot compiles the panda safety change. That is slower than a normal re
 
 What the overlay turns on:
 
-- ACC On by itself for the first 5 seconds after openpilot starts, until the car reports ACC available.
-- White Panda bits on the LKAS message. WP stays active only while openpilot actually wants the wheel.
-- LKAS released in reverse, under 3 mph, and in a slow parking turn (under 8 mph and more than 45 degrees of steering).
-- The Jeep LKAS icon follows the beta colors: commanding vs relaxed.
+- White Panda bits on every Chrysler steering command. The low-speed bit is on only while openpilot is actually steering.
+- Jeep Grand Cherokee software speed floor off, panda or not. Pacifica and Ram keep about 39 mph unless a White Panda is seen or `jvePilot.settings.steer.noMinimum` is set.
+- ACC On by itself for the first few seconds after openpilot starts, until the car reports ACC available.
+- The wheel stays light in park, reverse, and a slow parking turn.
+- Jeep display speed matched to the dash.
+- Blind-spot band beside the green path when the car reports a car there.
 
-The 1.0 driving model is unchanged. Autospeed stays on. This does not port brake-hold, auto-follow, or ACC eco.
+Developer switches, off until you turn them on:
+
+- Brake hold (Jeeps only).
+- 5 mph cruise step for Jeep, Pacifica, and Ram. A tap is 5. A hold stays 1.
+- Test blind spot lines.
+
+The 1.0 driving model is unchanged. Steering is the known-good behavior. Vision longitudinal is not part of this release.
+
+See [README.md](README.md) for the details.
