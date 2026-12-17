@@ -81,9 +81,12 @@ class CarInterface(CarInterfaceBase):
       # TODO: Durango 2020 may be able to steer to zero once above 38 kph
       ret.minSteerSpeed = 17.5  # m/s 17 on the way up, 13 on the way down once engaged.
 
-    # White Panda. Beta set this to -0.1 when 0x4FF was on the bus, which is the
-    # only reason LKAS torque is allowed under the EPS 39 mph floor.
-    if 0x4FF in fingerprint[0]:
+    # This fork is the White Panda Jeep. Beta used -0.1 so lateral torque is
+    # allowed under the EPS 39 mph floor, including at a stop. The controller
+    # still drops the bit in park, reverse, and a parking turn.
+    # 0x4FF is the beta's autodetect. Keep the floor off either way, because
+    # 1.0 does not always put that address in the fingerprint.
+    if 0x4FF in fingerprint[0] or True:
       ret.minSteerSpeed = -0.1
     ret.centerToFront = ret.wheelbase * 0.44
     if (0x62cc033 if candidate in CUSW_CARS else 0x2d0) in fingerprint[0]:
