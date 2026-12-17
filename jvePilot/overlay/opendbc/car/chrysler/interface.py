@@ -7,6 +7,14 @@ from opendbc.car.chrysler.values import CAR, CUSW_CARS, RAM_HD, RAM_DT, RAM_CARS
 from opendbc.car.interfaces import CarInterfaceBase
 
 
+def _jve_bool(key):
+  try:
+    from openpilot.common.params import Params
+    return Params().get_bool(key)
+  except Exception:
+    return False
+
+
 class CarInterface(CarInterfaceBase):
   CarState = CarState
   CarController = CarController
@@ -35,6 +43,8 @@ class CarInterface(CarInterfaceBase):
     elif candidate in CUSW_CARS:
       ret.safetyConfigs = [get_safety_config(structs.CarParams.SafetyModel.chryslerCusw)]
 
+    # Beta default for every Chrysler: torque kp 1.0, kf 1.0, ki 0.3.
+    # Lat-accel factor and friction come from the same tables beta used.
     CarInterfaceBase.configure_torque_tune(candidate, ret.lateralTuning)
     if candidate not in RAM_CARS:
       # Newer FW versions standard on the following platforms, or flashed by a dealer onto older platforms have a higher minimum steering speed.
@@ -43,27 +53,29 @@ class CarInterface(CarInterfaceBase):
       if new_eps_platform or new_eps_firmware:
         ret.flags |= ChryslerFlags.HIGHER_MIN_STEERING_SPEED.value
 
-    # Chrysler
+    # Chrysler. Beta stayed on torque unless jvePilot.settings.steer.pid was on.
     if candidate in (CAR.CHRYSLER_PACIFICA_2018, CAR.CHRYSLER_PACIFICA_2018_HYBRID, CAR.CHRYSLER_PACIFICA_2019_HYBRID,
                      CAR.CHRYSLER_PACIFICA_2020, CAR.DODGE_DURANGO):
-      ret.lateralTuning.init('pid')
-      ret.lateralTuning.pid.kpBP, ret.lateralTuning.pid.kiBP = [[9., 20.], [9., 20.]]
-      ret.lateralTuning.pid.kpV, ret.lateralTuning.pid.kiV = [[0.15, 0.30], [0.03, 0.05]]
-      ret.lateralTuning.pid.kf = 0.00006
+      if _jve_bool("jvePilot.settings.steer.pid"):
+        ret.lateralTuning.init('pid')
+        ret.lateralTuning.pid.kpBP, ret.lateralTuning.pid.kiBP = [[9., 20.], [9., 20.]]
+        ret.lateralTuning.pid.kpV, ret.lateralTuning.pid.kiV = [[0.15, 0.30], [0.03, 0.05]]
+        ret.lateralTuning.pid.kf = 0.00006
 
     # Jeep
     elif candidate == CAR.JEEP_CHEROKEE_5TH_GEN:
       ret.steerActuatorDelay = 0.15
 
     elif candidate in (CAR.JEEP_GRAND_CHEROKEE, CAR.JEEP_GRAND_CHEROKEE_2019):
-      # jvePilot beta default. Leave the torque tune from configure_torque_tune
-      # (kp 1.0, kf 1.0, ki 0.3). Stock PID ki is what boats when the Jeep is
-      # offset from the path. Beta only switched to PID if the toggle was on.
+      # Always torque. The optional PID is what boats this Jeep when it is
+      # offset from the path. Beta only used that PID if the toggle was on.
       ret.steerActuatorDelay = 0.2
 
-    # Ram
+    # Ram. Beta never put these on PID. Torque factors are the stock override
+    # beta already shipped: 1500 lat-accel 2.0 friction 0.05, HD 1.4 / 0.05.
     elif candidate == CAR.RAM_1500_5TH_GEN:
       ret.steerActuatorDelay = 0.2
+      ret.wheelbase = 3.88
       # Older EPS FW allow steer to zero
       if any(fw.ecu == 'eps' and b"68" < fw.fwVersion[:4] <= b"6831" for fw in car_fw):
         ret.minSteerSpeed = 0.
@@ -79,12 +91,12 @@ class CarInterface(CarInterfaceBase):
       # TODO: Durango 2020 may be able to steer to zero once above 38 kph
       ret.minSteerSpeed = 17.5  # m/s 17 on the way up, 13 on the way down once engaged.
 
-    # This fork is the White Panda Jeep. Beta used -0.1 so lateral torque is
-    # allowed under the EPS 39 mph floor, including at a stop. The controller
-    # still drops the bit in park, reverse, and a parking turn.
-    # 0x4FF is the beta's autodetect. Keep the floor off either way, because
-    # 1.0 does not always put that address in the fingerprint.
-    if 0x4FF in fingerprint[0] or True:
+    # White Panda drops the 39 mph floor (beta minSteerSpeed -0.1).
+    # The Jeep always gets it: 1.0 often leaves 0x4FF out of the fingerprint.
+    # Pacifica and Ram only get it the way beta did, when 0x4FF is present
+    # or jvePilot.settings.steer.noMinimum is set. Otherwise they keep 17.5.
+    jeep = candidate in (CAR.JEEP_GRAND_CHEROKEE, CAR.JEEP_GRAND_CHEROKEE_2019)
+    if jeep or (0x4FF in fingerprint[0]) or _jve_bool("jvePilot.settings.steer.noMinimum"):
       ret.minSteerSpeed = -0.1
     ret.centerToFront = ret.wheelbase * 0.44
     if (0x62cc033 if candidate in CUSW_CARS else 0x2d0) in fingerprint[0]:
