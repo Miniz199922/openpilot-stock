@@ -18,15 +18,21 @@ STOCK_PATH_GRADIENT = Gradient(
   stops=[0.0, 0.5, 1.0],
 )
 
-# Adjacent lane when a car is there. Same fade shape as the green path, red.
+# Beta blind-spot stripe. Pure red, solid near the car, gone at the far end.
 BLIND_PATH_GRADIENT = Gradient(
   start=(0.0, 1.0),
   end=(0.0, 0.0),
-  colors=[rl.Color(255, 32, 32, 150), rl.Color(255, 48, 40, 64), rl.Color(255, 32, 32, 0)],
-  stops=[0.0, 0.4, 1.0],
+  colors=[
+    rl.Color(255, 0, 0, 200),
+    rl.Color(255, 0, 0, 200),
+    rl.Color(255, 0, 0, 100),
+    rl.Color(255, 0, 0, 100),
+    rl.Color(255, 0, 0, 0),
+  ],
+  stops=[0.0, 0.2, 0.4, 0.8, 1.0],
 )
-BLIND_LANE_OFFSET = 3.7
-BLIND_PATH_WIDTH = 0.9
+# Half-width of the stripe, same as beta's +/- 0.2 m on the lane line.
+BLIND_LINE_HALF_WIDTH = 0.2
 
 
 @dataclass
@@ -269,28 +275,26 @@ class ModelRenderer(Widget):
       draw_polygon(self._rect, road_edge.projected_points, color)
 
   def _draw_blindspots(self):
-    """Red path in the lane beside you when a car is there.
+    """Thin red stripe on the model lane line, same as beta.
 
-    Same length as the green path, which already shortens and stretches with
-    the model. Fades out the way the green path does, instead of a solid bar.
+    Lane line 1 is the left line. Lane line 2 is the right line.
     """
     if not ui_state.received_since_started("carState"):
       return
-    if self._path.raw_points.shape[0] < 2:
-      return
     cs = ui_state.sm["carState"]
     max_distance = self._path_draw_distance
-    for active, y_off in (
-      (bool(cs.leftBlindspot), -BLIND_LANE_OFFSET),
-      (bool(cs.rightBlindspot), BLIND_LANE_OFFSET),
+    for active, idx in (
+      (bool(cs.leftBlindspot), 1),
+      (bool(cs.rightBlindspot), 2),
     ):
       if not active:
         continue
-      line = self._path.raw_points.copy()
-      line[:, 1] = line[:, 1] + y_off
+      line = self._lane_lines[idx].raw_points
+      if line.shape[0] < 2:
+        continue
       max_idx = self._get_path_length_idx(line[:, 0], max_distance)
       poly = self._map_line_to_polygon(
-        line, BLIND_PATH_WIDTH, self._path_offset_z, max_idx, max_distance, allow_invert=False
+        line, BLIND_LINE_HALF_WIDTH, 0.0, max_idx, max_distance
       )
       if poly.size:
         draw_polygon(self._rect, poly, gradient=BLIND_PATH_GRADIENT)
