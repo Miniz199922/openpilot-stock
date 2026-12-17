@@ -37,6 +37,11 @@ def create_lkas_hud(packer, CP, lkas_active, hud_alert, hud_count, car_model, au
   # == Alerts ==
   # 7 Normal
   # 6 lane departure place hands on wheel
+  #
+  # Alert 6 is exactly "Lane Departure Detected / Place Hands on Steering Wheel".
+  # Do not forward openpilot ldw or steerRequired here. A brake press disengages
+  # openpilot, LDW fires, and this Jeep turns the LKAS icon white.
+  _ = (hud_alert, lat_available, VisualAlert)
 
   color = 2 if lkas_active else 1
   lines = 3 if lkas_active else 0
@@ -45,13 +50,11 @@ def create_lkas_hud(packer, CP, lkas_active, hud_alert, hud_count, car_model, au
   if hud_count < (1 * 4):  # first 3 seconds, 4Hz
     alerts = 1
 
-  if hud_alert in (VisualAlert.ldw, VisualAlert.steerRequired):
-    color = 4
-    lines = 0
-    alerts = 6
-  elif not lkas_active:
+  if not lkas_active:
     # Color 3 is a lane-departure warning on this Jeep. White means off.
     color = 1 if cruise_available else 0
+    lines = 0
+    alerts = 0
 
   values = {
     "LKAS_ICON_COLOR": color,
