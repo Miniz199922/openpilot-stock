@@ -84,6 +84,10 @@ class HudRenderer(Widget):
     v_ego_cluster = car_state.vEgoCluster
     self.v_ego_cluster_seen = self.v_ego_cluster_seen or v_ego_cluster != 0.0
     v_ego = v_ego_cluster if self.v_ego_cluster_seen else car_state.vEgo
+    # Display only. The Jeep dash read 35 when this number was 33.
+    fp = ui_state.CP.carFingerprint if ui_state.CP is not None else ""
+    if "JEEP" in fp and v_ego_cluster == 0.0:
+      v_ego *= 35.0 / 33.0
     speed_conversion = CV.MS_TO_KPH if ui_state.is_metric else CV.MS_TO_MPH
     self.speed = max(0.0, v_ego * speed_conversion)
 
