@@ -269,6 +269,21 @@ Export('messaging')
 
 
 # Build other submodules
+# jvePilot safety overlay must be in opendbc before the panda firmware compiles.
+# Otherwise the device flashes stock safety, which drops LKAS torque on the brake.
+def _jve_copy_overlay(src_rel, dst_rel):
+  src = os.path.join(Dir('#').abspath, src_rel)
+  dst = os.path.join(Dir('#').abspath, dst_rel)
+  if os.path.isfile(src) and os.path.isdir(os.path.dirname(dst)):
+    data = open(src, 'rb').read()
+    current = open(dst, 'rb').read() if os.path.isfile(dst) else None
+    if current != data:
+      open(dst, 'wb').write(data)
+
+_jve_copy_overlay("jvePilot/overlay/opendbc/safety/safety.h", "opendbc_repo/opendbc/safety/safety.h")
+_jve_copy_overlay("jvePilot/overlay/opendbc/safety/modes/chrysler.h", "opendbc_repo/opendbc/safety/modes/chrysler.h")
+_jve_copy_overlay("jvePilot/overlay/opendbc/safety/modes/chrysler_cusw.h", "opendbc_repo/opendbc/safety/modes/chrysler_cusw.h")
+
 SConscript(['panda/SConscript'])
 
 # Build rednose library

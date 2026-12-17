@@ -168,7 +168,13 @@ class Controls:
       CC.angularVelocity = self.calibrated_pose.angular_velocity.xyz.tolist()
 
     CC.cruiseControl.override = CC.enabled and not CC.longActive and self.CP.openpilotLongitudinalControl
-    CC.cruiseControl.cancel = CS.cruiseState.enabled and (not CC.enabled or not self.CP.pcmCruise)
+    # A Chrysler brake press drops stock ACC. The panda then discards the LKAS
+    # torque frame, so the icon stays green and the wheel goes light. Do not
+    # send that cancel while lateral is still being held.
+    if self.CP.brand == "chrysler" and (bool(CS.brakePressed) or CC.latActive):
+      CC.cruiseControl.cancel = False
+    else:
+      CC.cruiseControl.cancel = CS.cruiseState.enabled and (not CC.enabled or not self.CP.pcmCruise)
     CC.cruiseControl.resume = CC.enabled and CS.cruiseState.standstill and not self.sm['longitudinalPlan'].shouldStop
 
     hudControl = CC.hudControl

@@ -23,6 +23,8 @@ static safety_config chrysler_cusw_init(uint16_t param) {
   return BUILD_SAFETY_CFG(chrysler_cusw_rx_checks, CHRYSLER_CUSW_TX_MSGS);
 }
 
+static bool jve_cusw_brake;
+
 static void chrysler_cusw_rx_hook(const CANPacket_t *msg) {
   if (msg_matches(msg, 0x1ECU, 0U)) {
     // Signal: EPS_STATUS.TORQUE_MOTOR
@@ -33,7 +35,12 @@ static void chrysler_cusw_rx_hook(const CANPacket_t *msg) {
   if (msg_matches(msg, 0x2ECU, 0U)) {
     // Signal: ACC_CONTROL.ACC_ACTIVE
     bool cruise_engaged = GET_BIT(msg, 7U);
-    pcm_cruise_check(cruise_engaged);
+    if (cruise_engaged || jve_cusw_brake) {
+      enter_controls();
+      safety.cruise_engaged_prev = true;
+    } else {
+      pcm_cruise_check(false);
+    }
   }
 
   if (msg_matches(msg, 0x1E4U, 0U)) {
@@ -48,7 +55,7 @@ static void chrysler_cusw_rx_hook(const CANPacket_t *msg) {
 
   if (msg_matches(msg, 0x1E8U, 0U)) {
     // Signal: BRAKE_3.DRIVER_BRAKE_SWITCH
-    safety.brake_pressed = GET_BIT(msg, 18U);
+    jve_cusw_brake = GET_BIT(msg, 18U);
   }
 }
 

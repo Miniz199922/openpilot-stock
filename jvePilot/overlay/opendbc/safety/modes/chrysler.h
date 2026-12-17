@@ -82,6 +82,12 @@ static uint8_t chrysler_get_counter(const CANPacket_t *msg) {
   return (uint8_t)(msg->data[6] >> 4);
 }
 
+// Brake is tracked here and not in safety.brake_pressed. generic_rx_checks()
+// drops controls_allowed for the whole time the pedal is down, and the panda
+// then throws away the LKAS torque frame. The HUD is a different message, so
+// the dash stays green while the wheel goes light.
+static bool jve_brake_latched;
+
 static void chrysler_rx_hook(const CANPacket_t *msg) {
   // Measured EPS torque
   if (msg_matches(msg, chrysler_get_addrs()->EPS_2, 0U)) {
@@ -95,7 +101,8 @@ static void chrysler_rx_hook(const CANPacket_t *msg) {
     bool cruise_engaged = GET_BIT(msg, 21U);
     bool cruise_available = GET_BIT(msg, 20U);
     // jvePilot: LKAS on whenever ACC is on, without pressing Set.
-    if (cruise_engaged || cruise_available) {
+    // Brake often knocks ACC active off. Keep the torque frame anyway until the pedal is up.
+    if (cruise_engaged || cruise_available || jve_brake_latched) {
       enter_controls();
       safety.cruise_engaged_prev = true;
     } else {
@@ -119,9 +126,9 @@ static void chrysler_rx_hook(const CANPacket_t *msg) {
     safety.gas_pressed = msg->data[0U] != 0U;
   }
 
-  // exit controls on rising edge of brake press
+  // Do not assign safety.brake_pressed. That is what cuts LKAS on the pedal.
   if (msg_matches(msg, chrysler_get_addrs()->ESP_1, 0U)) {
-    safety.brake_pressed = ((msg->data[0U] & 0xFU) >> 2U) == 1U;
+    jve_brake_latched = ((msg->data[0U] & 0xFU) >> 2U) == 1U;
   }
 }
 
