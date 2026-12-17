@@ -32,9 +32,16 @@ JERK_GAIN = 0.3
 LAT_ACCEL_REQUEST_BUFFER_SECONDS = 1.0
 VERSION = 1
 
+# 25 mph. Below this the stock table climbs from ~3 to 250 and these
+# Chrysler racks ping-pong after a wheel correction. 39 mph is where the
+# stock EPS floor used to drop lateral; above it the stock gain is fine.
+CHRYSLER_LOW_SPEED = 11.2
+CHRYSLER_STOCK_SPEED = 17.0
+
 class LatControlTorque(LatControl):
   def __init__(self, CP, CI, dt):
     super().__init__(CP, CI, dt)
+    self.chrysler = CP.brand == "chrysler"
     self.torque_params = CP.lateralTuning.torque.as_builder()
     self.torque_from_lateral_accel = CI.torque_from_lateral_accel()
     self.lateral_accel_from_torque = CI.lateral_accel_from_torque()
@@ -90,12 +97,12 @@ class LatControlTorque(LatControl):
       pid_log.error = float(error)
 
       freeze_integrator = steer_limited_by_safety or CS.steeringPressed or CS.vEgo < 5
-      # White Panda holds the EPS at ~65 kph below 39 mph. The stock low-speed
-      # gain (up to 250) assumes a weak EPS and bangs the wheel. Use the gain
-      # that matches the spoofed speed, same idea as the beta's mild PID.
-      # Stock gain under 39 mph is 30 to 250 and hunts. The 40 mph gain barely
-      # steers. 5 m/s is a gain of about 11, close to the old beta and enough to follow.
-      pid_speed = CS.vEgo if CS.vEgo >= 17.0 else max(CS.vEgo, 5.0)
+      # Jeep, Pacifica, Durango, and Ram. Under 39 mph, use at least the 25 mph
+      # gain. The old floor of 11 mph (gain ~11) still swung past center.
+      if self.chrysler and CS.vEgo < CHRYSLER_STOCK_SPEED:
+        pid_speed = max(CS.vEgo, CHRYSLER_LOW_SPEED)
+      else:
+        pid_speed = CS.vEgo
       output_lataccel = self.pid.update(pid_log.error, speed=pid_speed, feedforward=ff, freeze_integrator=freeze_integrator)
       output_torque = self.torque_from_lateral_accel(output_lataccel, self.torque_params)
 
