@@ -91,11 +91,13 @@ def apply_white_panda_bits(msg, lat_active):
   return addr, bytes(raw), bus
 
 
-def create_cruise_buttons(packer, frame, bus, cancel=False, resume=False, acc_on=False):
+def create_cruise_buttons(packer, frame, bus, cancel=False, resume=False, acc_on=False, accel=False, decel=False):
   values = {
     "ACC_Cancel": cancel,
     "ACC_Resume": resume,
     "ACC_OnOff": acc_on,
+    "ACC_Accel": accel,
+    "ACC_Decel": decel,
     "COUNTER": frame % 0x10,
   }
   return packer.make_can_msg("CRUISE_BUTTONS", bus, values)

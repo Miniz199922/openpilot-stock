@@ -49,6 +49,23 @@ open(p, "w").write(t.replace(old_init, new_init, 1).replace(old_upd, new_upd, 1)
 PY
 fi
 
+# Set + / set - button state, so a tap can step 5 mph. Once only.
+if [ -f "$CS" ] && ! grep -q "jve set speed buttons" "$CS" 2>/dev/null; then
+  python3 - "$CS" << 'PY'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+old = '    self.button_counter = cp.vl["CRUISE_BUTTONS"]["COUNTER"]\n'
+new = old + '''    # jve set speed buttons
+    self.acc_set_up = cp.vl["CRUISE_BUTTONS"]["ACC_Accel"] == 1
+    self.acc_set_down = cp.vl["CRUISE_BUTTONS"]["ACC_Decel"] == 1
+'''
+if old not in t:
+    sys.exit(0)
+open(p, "w").write(t.replace(old, new, 1))
+PY
+fi
+
 # Panda safety. SConstruct copies these before the firmware build. This copy
 # keeps a later manual scons in sync with the same files.
 SAFE_OVER=jvePilot/overlay/opendbc/safety

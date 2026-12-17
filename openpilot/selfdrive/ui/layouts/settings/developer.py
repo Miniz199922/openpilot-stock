@@ -104,6 +104,13 @@ class DeveloperLayout(Widget):
       callback=self._on_brake_hold,
     )
 
+    self._cruise_step_toggle = toggle_item(
+      lambda: tr("5 mph cruise step (Jeeps only)"),
+      description=lambda: tr("A tap of set + or set - moves cruise 5 mph. Hold the button and it stays 1 mph. Off keeps every press at 1 mph."),
+      initial_state=self._params.get_bool("CruiseStep5"),
+      callback=self._on_cruise_step,
+    )
+
     self._scroller = Scroller([
       self._adb_toggle,
       self._ssh_toggle,
@@ -115,6 +122,7 @@ class DeveloperLayout(Widget):
       self._ui_debug_toggle,
       self._blindspot_test_toggle,
       self._brake_hold_toggle,
+      self._cruise_step_toggle,
     ], line_separator=True, spacing=0)
 
     # Toggles should be not available to change in onroad state
@@ -165,6 +173,7 @@ class DeveloperLayout(Widget):
       ("ShowDebugInfo", self._ui_debug_toggle),
       ("BlindspotTest", self._blindspot_test_toggle),
       ("BrakeHold", self._brake_hold_toggle),
+      ("CruiseStep5", self._cruise_step_toggle),
     ):
       item.action_item.set_state(self._params.get_bool(key))
 
@@ -178,6 +187,9 @@ class DeveloperLayout(Widget):
 
   def _on_brake_hold(self, state: bool):
     self._params.put_bool("BrakeHold", state, block=True)
+
+  def _on_cruise_step(self, state: bool):
+    self._params.put_bool("CruiseStep5", state, block=True)
 
   def _on_enable_adb(self, state: bool):
     self._params.put_bool("AdbEnabled", state, block=True)

@@ -39,6 +39,13 @@ class CarController(CarControllerBase):
     self.last_das_3_counter = -1
     self._brake_hold_on = False
     self._bh_params = None
+    self._cruise_step_5 = False
+    self._step_params = None
+    self._set_up_since = None
+    self._set_dn_since = None
+    self._extra_pulses = 0
+    self._extra_kind = None
+    self._extra_last = 0
 
   def _calibration_done(self):
     """LKAS stays off only while 1.0 reports the camera is not calibrated."""
@@ -87,6 +94,11 @@ class CarController(CarControllerBase):
         can_sends.append(chryslercan.create_cruise_buttons(self.packer, CS.button_counter + 1, das_bus, acc_on=True))
       elif CS.out.cruiseState.available:
         self.auto_enable_acc = False
+
+      try:
+        self._speed_step(CS, can_sends, das_bus)
+      except Exception:
+        pass
 
     # HUD alerts. Green only while the bit is really commanding.
     if self.frame % 25 == 0:
@@ -196,3 +208,48 @@ class CarController(CarControllerBase):
       can_sends.append(chryslercan.das_3_command(
         self.packer, 2 if changed else 3, False, False, None, 2, False,
         self.brake_hold_decel, False, das))
+
+  def _speed_step_enabled(self):
+    if self.CP.carFingerprint not in (CAR.JEEP_GRAND_CHEROKEE, CAR.JEEP_GRAND_CHEROKEE_2019):
+      return False
+    if self._step_params is None or self.frame % 50 == 0:
+      from openpilot.common.params import Params
+      if self._step_params is None:
+        self._step_params = Params()
+      self._cruise_step_5 = self._step_params.get_bool("CruiseStep5")
+    return self._cruise_step_5
+
+  def _speed_step(self, CS, can_sends, das_bus):
+    """Tap is 5 mph, hold is 1. The Jeep already applies the first 1."""
+    if not self._speed_step_enabled():
+      self._set_up_since = None
+      self._set_dn_since = None
+      self._extra_pulses = 0
+      return
+    now = self.frame * DT_CTRL
+    self._note_set_button(bool(getattr(CS, "acc_set_up", False)), "_set_up_since", "up", now)
+    self._note_set_button(bool(getattr(CS, "acc_set_down", False)), "_set_dn_since", "down", now)
+    if not self._extra_pulses:
+      return
+    if getattr(CS, "acc_set_up", False) or getattr(CS, "acc_set_down", False):
+      return
+    if (self.frame - self._extra_last) * DT_CTRL < 0.12:
+      return
+    self._extra_last = self.frame
+    self._extra_pulses -= 1
+    can_sends.append(chryslercan.create_cruise_buttons(
+      self.packer, CS.button_counter + 1 + self._extra_pulses, das_bus,
+      accel=self._extra_kind == "up", decel=self._extra_kind == "down"))
+
+  def _note_set_button(self, pressed, since_name, kind, now):
+    since = getattr(self, since_name)
+    if pressed and since is None:
+      setattr(self, since_name, now)
+    elif not pressed and since is not None:
+      held = now - since
+      setattr(self, since_name, None)
+      # Under half a second is a tap. The car already moved 1, so add 4.
+      if held < 0.45 and self._extra_pulses == 0:
+        self._extra_pulses = 4
+        self._extra_kind = kind
+        self._extra_last = self.frame - 1000
