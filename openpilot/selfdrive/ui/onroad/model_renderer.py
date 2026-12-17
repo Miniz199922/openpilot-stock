@@ -18,6 +18,16 @@ STOCK_PATH_GRADIENT = Gradient(
   stops=[0.0, 0.5, 1.0],
 )
 
+# Adjacent lane when a car is there. Same fade shape as the green path, red.
+BLIND_PATH_GRADIENT = Gradient(
+  start=(0.0, 1.0),
+  end=(0.0, 0.0),
+  colors=[rl.Color(255, 32, 32, 150), rl.Color(255, 48, 40, 64), rl.Color(255, 32, 32, 0)],
+  stops=[0.0, 0.4, 1.0],
+)
+BLIND_LANE_OFFSET = 3.7
+BLIND_PATH_WIDTH = 0.9
+
 
 @dataclass
 class ModelPoints:
@@ -42,6 +52,7 @@ class ModelRenderer(Widget):
     self._road_edge_stds = np.zeros(2, dtype=np.float32)
     self._lead_vehicles = [LeadVehicle(), LeadVehicle()]
     self._path_offset_z = HEIGHT_INIT[0]
+    self._path_draw_distance = MIN_DRAW_DISTANCE
 
     # Initialize ModelPoints objects
     self._path = ModelPoints()
@@ -166,6 +177,7 @@ class ModelRenderer(Widget):
     self._path.projected_points = self._map_line_to_polygon(
       self._path.raw_points, 0.9, self._path_offset_z, max_idx, max_distance, allow_invert=False
     )
+    self._path_draw_distance = float(max_distance)
 
     self._update_path_gradient()
 
@@ -257,28 +269,31 @@ class ModelRenderer(Widget):
       draw_polygon(self._rect, road_edge.projected_points, color)
 
   def _draw_blindspots(self):
-    """Paint the lane line on a side red when that blind spot has a car. Same cue as the beta."""
+    """Red path in the lane beside you when a car is there.
+
+    Same length as the green path, which already shortens and stretches with
+    the model. Fades out the way the green path does, instead of a solid bar.
+    """
     if not ui_state.received_since_started("carState"):
       return
+    if self._path.raw_points.shape[0] < 2:
+      return
     cs = ui_state.sm["carState"]
-    # Lane line 1 is left, 2 is right. Positive y is left.
-    for active, line_idx, fallback_y in (
-      (bool(cs.leftBlindspot), 1, 1.8),
-      (bool(cs.rightBlindspot), 2, -1.8),
+    max_distance = self._path_draw_distance
+    for active, y_off in (
+      (bool(cs.leftBlindspot), BLIND_LANE_OFFSET),
+      (bool(cs.rightBlindspot), -BLIND_LANE_OFFSET),
     ):
       if not active:
         continue
-      line = self._lane_lines[line_idx].raw_points
-      if line.shape[0] < 2:
-        if self._path.raw_points.shape[0] < 2:
-          continue
-        line = self._path.raw_points.copy()
-        line[:, 1] = line[:, 1] + fallback_y
-      max_distance = float(np.clip(line[-1, 0], 12.0, 45.0))
+      line = self._path.raw_points.copy()
+      line[:, 1] = line[:, 1] + y_off
       max_idx = self._get_path_length_idx(line[:, 0], max_distance)
-      poly = self._map_line_to_polygon(line, 0.18, 0.0, max_idx, max_distance)
+      poly = self._map_line_to_polygon(
+        line, BLIND_PATH_WIDTH, self._path_offset_z, max_idx, max_distance, allow_invert=False
+      )
       if poly.size:
-        draw_polygon(self._rect, poly, rl.Color(255, 32, 32, 220))
+        draw_polygon(self._rect, poly, gradient=BLIND_PATH_GRADIENT)
 
   def _draw_path(self):
     if not self._path.projected_points.size:
