@@ -17,6 +17,38 @@ if [ -f "$CS" ] && ! grep -q "low_speed_and_turning" "$CS" 2>/dev/null; then
   sed -i 's/ret.steerFaultTemporary = cp.vl\["EPS_2"\]\["LKAS_TEMPORARY_FAULT"\] == 1/      # jvePilot parking relax\n      if abs(ret.steeringAngleDeg) > 200:\n        self.above_steer_angle_alert = True\n      elif abs(ret.steeringAngleDeg) < 180:\n        self.above_steer_angle_alert = False\n      try:\n        backward = cp.vl["ESP_6"]["MOVING_FORWARD"] == 0 and ret.vEgoRaw > 0\n      except Exception:\n        backward = False\n      low_speed_and_turning = ret.vEgoRaw < 1.788 and abs(ret.steeringAngleDeg) > 45\n      ret.steerFaultTemporary = (\n        cp.vl["EPS_2"]["LKAS_TEMPORARY_FAULT"] == 1 or\n        cp.vl["EPS_2"]["LKAS_STATE"] == 12 or\n        self.above_steer_angle_alert or\n        backward or\n        low_speed_and_turning\n      )/' "$CS" 2>/dev/null || true
 fi
 
+# Brake-hold signals for the Developer switch. Steering is not touched.
+if [ -f "$CS" ] && ! grep -q "jve brake hold state" "$CS" 2>/dev/null; then
+  python3 - "$CS" << 'PY'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+old_init = "    self.distance_button = 0\n"
+new_init = old_init + """    self.brake_hold = False
+    self.das_3 = {}
+    self.acc_accelerating = False
+    self.acc_decelerating = False
+    self.cruise_active_actual = False
+    self.forward_gear = False
+"""
+old_upd = '    ret.cruiseState.standstill = cp_cruise.vl["DAS_3"]["ACC_STANDSTILL"] == 1\n'
+new_upd = old_upd + '''    # jve brake hold state. Steering does not use this.
+    self.das_3 = dict(cp_cruise.vl["DAS_3"])
+    self.acc_accelerating = self.das_3.get("ENGINE_TORQUE_REQUEST_MAX", 0) == 1
+    self.acc_decelerating = self.das_3.get("ACC_DECEL_REQ", 0) == 1
+    self.cruise_active_actual = self.das_3.get("ACC_ACTIVE", 0) == 1
+    _fwd = []
+    for _name in ("drive", "low", "sport", "eco", "manumatic"):
+      if hasattr(structs.CarState.GearShifter, _name):
+        _fwd.append(getattr(structs.CarState.GearShifter, _name))
+    self.forward_gear = ret.gearShifter in tuple(_fwd)
+'''
+if old_init not in t or old_upd not in t:
+    sys.exit(0)
+open(p, "w").write(t.replace(old_init, new_init, 1).replace(old_upd, new_upd, 1))
+PY
+fi
+
 # Panda safety. SConstruct copies these before the firmware build. This copy
 # keeps a later manual scons in sync with the same files.
 SAFE_OVER=jvePilot/overlay/opendbc/safety

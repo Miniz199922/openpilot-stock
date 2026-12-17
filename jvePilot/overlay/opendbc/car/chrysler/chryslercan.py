@@ -101,6 +101,28 @@ def create_cruise_buttons(packer, frame, bus, cancel=False, resume=False, acc_on
   return packer.make_can_msg("CRUISE_BUTTONS", bus, values)
 
 
+def das_3_command(packer, counter_offset, go, torque_req, torque, max_gear, stop, brake, brake_prep, das_3):
+  """Same DAS_3 hold message the beta sent in chill mode."""
+  values = dict(das_3)
+  values['ACC_AVAILABLE'] = 1
+  values['ACC_ACTIVE'] = 1
+  values['COUNTER'] = (das_3['COUNTER'] + counter_offset) % 0x10
+  if go is not None:
+    values['ACC_GO'] = go
+  if stop is not None:
+    values['ACC_STANDSTILL'] = stop
+  if brake is not None:
+    values['ACC_DECEL_REQ'] = 1
+    values['ACC_DECEL'] = brake
+    values['ACC_BRK_PREP'] = brake_prep
+  if torque is not None:
+    values['ENGINE_TORQUE_REQUEST_MAX'] = torque_req
+    values['ENGINE_TORQUE_REQUEST'] = torque
+  if max_gear is not None:
+    values['GR_MAX_REQ'] = max_gear
+  return packer.make_can_msg("DAS_3", 0, values)
+
+
 def chrysler_checksum(address: int, sig, d: bytearray) -> int:
   crc = 0xFF
   for i in range(len(d) - 1):

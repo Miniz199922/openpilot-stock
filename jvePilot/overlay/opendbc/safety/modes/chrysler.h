@@ -189,6 +189,14 @@ static bool chrysler_tx_hook(const CANPacket_t *msg) {
     }
   }
 
+  // Brake hold DAS_3. check_relay stays false so stock ACC still sends its own
+  // message. Block ours if the driver is on the brake or the gas.
+  if (msg->addr == chrysler_get_addrs()->DAS_3) {
+    if (jve_brake_latched || safety.gas_pressed) {
+      tx = false;
+    }
+  }
+
   return tx;
 }
 
@@ -215,6 +223,7 @@ static safety_config chrysler_init(uint16_t param) {
     {CHRYSLER_CRUISE_BUTTONS, 0, 3, .check_relay = false},
     {CHRYSLER_LKAS_COMMAND, 0, 6, .check_relay = true},
     {CHRYSLER_DAS_6, 0, 8, .check_relay = true},
+    {CHRYSLER_DAS_3, 0, 8, .check_relay = false},
   };
 
   static const CanMsg CHRYSLER_RAM_DT_TX_MSGS[] = {

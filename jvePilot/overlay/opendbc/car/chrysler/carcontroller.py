@@ -2,7 +2,7 @@ from opendbc.can import CANPacker
 from opendbc.car import Bus, DT_CTRL, structs
 from opendbc.car.lateral import apply_meas_steer_torque_limits
 from opendbc.car.chrysler import chryslercan
-from opendbc.car.chrysler.values import RAM_CARS, CarControllerParams
+from opendbc.car.chrysler.values import CAR, RAM_CARS, CarControllerParams
 from opendbc.car.interfaces import CarControllerBase
 
 GearShifter = structs.CarState.GearShifter
@@ -35,6 +35,10 @@ class CarController(CarControllerBase):
 
     self.packer = CANPacker(dbc_names[Bus.pt])
     self.params = CarControllerParams(CP)
+    self.brake_hold_decel = 0.0
+    self.last_das_3_counter = -1
+    self._brake_hold_on = False
+    self._bh_params = None
 
   def _calibration_done(self):
     """LKAS stays off only while 1.0 reports the camera is not calibrated."""
@@ -118,6 +122,13 @@ class CarController(CarControllerBase):
       lkas_msg = chryslercan.create_lkas_command(self.packer, self.CP, int(apply_torque), lkas_control_bit)
       can_sends.append(chryslercan.apply_white_panda_bits(lkas_msg, lat))
 
+    # Brake hold is off unless the Developer switch is on. A failure here
+    # must not change the steering command above.
+    try:
+      self._brake_hold(CC, CS, can_sends)
+    except Exception:
+      pass
+
     self.frame += 1
 
     new_actuators = CC.actuators.as_builder()
@@ -141,3 +152,47 @@ class CarController(CarControllerBase):
     if CS.out.vEgo < JVE_PARK_SPEED and angle > JVE_PARK_ANGLE:
       return True
     return False
+
+  def _brake_hold_enabled(self):
+    if self.CP.carFingerprint not in (CAR.JEEP_GRAND_CHEROKEE, CAR.JEEP_GRAND_CHEROKEE_2019):
+      return False
+    if self._bh_params is None or self.frame % 50 == 0:
+      from openpilot.common.params import Params
+      if self._bh_params is None:
+        self._bh_params = Params()
+      self._brake_hold_on = self._bh_params.get_bool("BrakeHold")
+    return self._brake_hold_on
+
+  def _brake_hold(self, CC, CS, can_sends):
+    """Beta chill-mode hold. After ACC has stopped the Jeep, keep the brake
+    until the driver presses the gas, the brake, or cancel."""
+    if not self._brake_hold_enabled():
+      CS.brake_hold = False
+      return
+    das = CS.das_3
+    if not das or "COUNTER" not in das:
+      return
+    changed = das["COUNTER"] != self.last_das_3_counter
+    self.last_das_3_counter = das["COUNTER"]
+
+    if (not CS.brake_hold and CS.cruise_active_actual and CS.acc_decelerating
+        and CS.out.standstill and CS.forward_gear):
+      CS.brake_hold = True
+
+    if CS.brake_hold and (
+      not CC.enabled or not CS.out.cruiseState.enabled
+      or CS.acc_accelerating or not CS.out.standstill
+      or CC.cruiseControl.cancel
+      or CS.out.gasPressed or CS.out.brakePressed or not CS.forward_gear
+    ):
+      CS.brake_hold = False
+      return
+
+    if not CS.brake_hold:
+      return
+    if CS.cruise_active_actual:
+      self.brake_hold_decel = min(self.brake_hold_decel, das.get("ACC_DECEL", 0.0)) if CS.out.standstill else -2.0
+    else:
+      can_sends.append(chryslercan.das_3_command(
+        self.packer, 2 if changed else 3, False, False, None, 2, False,
+        self.brake_hold_decel, False, das))
