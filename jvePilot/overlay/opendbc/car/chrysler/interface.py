@@ -81,8 +81,10 @@ class CarInterface(CarInterfaceBase):
       # TODO: Durango 2020 may be able to steer to zero once above 38 kph
       ret.minSteerSpeed = 17.5  # m/s 17 on the way up, 13 on the way down once engaged.
 
-    # jvePilot White Panda: stock code will not steer under ~39 mph.
-    ret.minSteerSpeed = 0.
+    # White Panda. Beta set this to -0.1 when 0x4FF was on the bus, which is the
+    # only reason LKAS torque is allowed under the EPS 39 mph floor.
+    if 0x4FF in fingerprint[0]:
+      ret.minSteerSpeed = -0.1
     ret.centerToFront = ret.wheelbase * 0.44
     if (0x62cc033 if candidate in CUSW_CARS else 0x2d0) in fingerprint[0]:
       ret.flags |= ChryslerFlags.HAS_BSM.value
