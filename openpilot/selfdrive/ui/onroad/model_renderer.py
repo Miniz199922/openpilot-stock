@@ -281,8 +281,8 @@ class ModelRenderer(Widget):
     cs = ui_state.sm["carState"]
     max_distance = self._path_draw_distance
     for active, y_off in (
-      (bool(cs.leftBlindspot), BLIND_LANE_OFFSET),
-      (bool(cs.rightBlindspot), -BLIND_LANE_OFFSET),
+      (bool(cs.leftBlindspot), -BLIND_LANE_OFFSET),
+      (bool(cs.rightBlindspot), BLIND_LANE_OFFSET),
     ):
       if not active:
         continue
