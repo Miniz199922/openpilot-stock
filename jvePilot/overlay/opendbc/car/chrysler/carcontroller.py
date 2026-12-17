@@ -7,18 +7,16 @@ from opendbc.car.interfaces import CarControllerBase
 
 GearShifter = structs.CarState.GearShifter
 
-# 2 mph. Below this, LKAS/White Panda stays off (creep and parking).
+# 2 mph. Below this, LKAS stays off so the wheel is light while creeping.
 JVE_CRAWL_SPEED = 2.0 * 0.44704
 # Parking-lot turn: under 8 mph with the wheel already well off center.
 JVE_PARK_SPEED = 8.0 * 0.44704
 JVE_PARK_ANGLE = 45.0
-# Hard lock. Never command LKAS here.
 JVE_HARD_ANGLE = 180.0
 # First 5 seconds at 100 Hz. Same window the beta used to tap ACC On.
 JVE_ACC_ON_FRAMES = 500
-# Jeep EPS accepts LKAS on its own above ~39 mph. Spoof only below that.
-JVE_SPOOF_ON = 16.0    # 36 mph
-JVE_SPOOF_OFF = 18.0   # 40 mph
+# EPS faults if the control bit rises the same frame torque appears.
+JVE_BIT_DELAY = 70
 
 
 class CarController(CarControllerBase):
@@ -27,11 +25,9 @@ class CarController(CarControllerBase):
     self.apply_torque_last = 0
 
     self.hud_count = 0
-    self.last_lkas_falling_edge = 0
+    self.next_lkas_control_change = 0
     self.lkas_control_bit_prev = False
     self.last_button_frame = 0
-    self.wp_on_since = None
-    self.wp_speed = True
     self.auto_enable_acc = True
     self._cal_sm = None
     self._cal_status = None
@@ -66,12 +62,9 @@ class CarController(CarControllerBase):
     can_sends = []
 
     relax = self._relax_wheel(CS)
-    calibrated = self._calibration_done()
-    # The control bit alone makes this EPS stiff, even at zero torque.
-    # Only set it while lateral is actually active, so the wheel follows the
-    # path instead of just going heavy in park, reverse, or with the belt off.
-    lkas_wanted = bool(CC.latActive) and calibrated and not relax
-    lkas_active = lkas_wanted and self.lkas_control_bit_prev
+    # latActive is what actually carries the path torque. The control bit alone
+    # only makes this EPS stiff, which is the heavy wheel that does not follow.
+    lat = bool(CC.latActive) and self._calibration_done() and not relax
 
     # cruise buttons. Not gated on calibration, so ACC still comes on at start.
     if (self.frame - self.last_button_frame) * DT_CTRL > 0.05:
@@ -91,54 +84,39 @@ class CarController(CarControllerBase):
       elif CS.out.cruiseState.available:
         self.auto_enable_acc = False
 
-    # HUD alerts
+    # HUD alerts. Green only while the bit is really commanding.
     if self.frame % 25 == 0:
       if CS.lkas_car_model != -1:
-        lat_available = lkas_wanted and CS.out.gearShifter == GearShifter.drive
+        lat_available = lat and CS.out.gearShifter == GearShifter.drive
         cruise_available = bool(CS.out.cruiseState.available)
         can_sends.append(chryslercan.create_lkas_hud(
-          self.packer, self.CP, lkas_active, CC.hudControl.visualAlert,
+          self.packer, self.CP, lat and self.lkas_control_bit_prev, CC.hudControl.visualAlert,
           self.hud_count, CS.lkas_car_model, CS.auto_high_beam,
           lat_available, cruise_available))
         self.hud_count += 1
 
-    # steering
+    # steering. Same shape as the beta: bit follows lat, torque only with the bit,
+    # White Panda control bit on every frame, active bit only while steering.
     if self.frame % self.params.STEER_STEP == 0:
-      if CS.out.vEgo < JVE_SPOOF_ON:
-        self.wp_speed = True
-      elif CS.out.vEgo > JVE_SPOOF_OFF:
-        self.wp_speed = False
-      want_wp = lkas_wanted and self.wp_speed
-      if want_wp:
-        if self.wp_on_since is None:
-          self.wp_on_since = self.frame
+      lkas_control_bit = lat
+      if lkas_control_bit and not self.lkas_control_bit_prev:
+        if self.next_lkas_control_change == 0:
+          self.next_lkas_control_change = self.frame + JVE_BIT_DELAY
       else:
-        self.wp_on_since = None
-      wp_ready = self.wp_on_since is not None and (self.frame - self.wp_on_since) > 150
-
-      if not self.wp_speed or self.lkas_control_bit_prev:
-        lkas_control_bit = bool(lkas_wanted)
-      else:
-        lkas_control_bit = bool(lkas_wanted) and wp_ready
-
-      lkas_control_bit = lkas_control_bit and (self.frame - self.last_lkas_falling_edge > 50)
-
-      if not lkas_control_bit and self.lkas_control_bit_prev:
-        self.last_lkas_falling_edge = self.frame
+        if not lkas_control_bit:
+          self.next_lkas_control_change = 0
+      if lkas_control_bit and self.frame < self.next_lkas_control_change:
+        lkas_control_bit = False
       self.lkas_control_bit_prev = lkas_control_bit
 
-      new_torque = int(round(CC.actuators.torque * self.params.STEER_MAX))
-      apply_torque = apply_meas_steer_torque_limits(new_torque, self.apply_torque_last, CS.out.steeringTorqueEps, self.params)
-      if not lkas_wanted or not lkas_control_bit:
-        apply_torque = 0
-      # Spoofed 40 mph at a real crawl. Ease torque only there, not at road speed,
-      # or the wheel is tight and the path is ignored.
-      if want_wp and CS.out.vEgo < JVE_PARK_SPEED:
-        apply_torque = int(apply_torque * max(0.35, CS.out.vEgo / JVE_PARK_SPEED))
+      apply_torque = 0
+      if lat and lkas_control_bit:
+        new_torque = int(round(CC.actuators.torque * self.params.STEER_MAX))
+        apply_torque = apply_meas_steer_torque_limits(new_torque, self.apply_torque_last, CS.out.steeringTorqueEps, self.params)
       self.apply_torque_last = apply_torque
 
       lkas_msg = chryslercan.create_lkas_command(self.packer, self.CP, int(apply_torque), lkas_control_bit)
-      can_sends.append(chryslercan.apply_white_panda_bits(lkas_msg, want_wp and lkas_control_bit))
+      can_sends.append(chryslercan.apply_white_panda_bits(lkas_msg, lat))
 
     self.frame += 1
 
@@ -147,10 +125,6 @@ class CarController(CarControllerBase):
     new_actuators.torqueOutputCan = self.apply_torque_last
 
     return new_actuators, can_sends
-
-  @staticmethod
-  def _is_reverse(CS):
-    return CS.out.gearShifter == GearShifter.reverse
 
   def _relax_wheel(self, CS):
     """Wheel stays light in park, reverse, neutral, belt off, and a slow parking turn."""
