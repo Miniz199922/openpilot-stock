@@ -5,8 +5,8 @@ from opendbc.car.chrysler.values import CUSW_CARS, RAM_CARS
 VisualAlert = structs.CarControl.HUDControl.VisualAlert
 
 # White Panda bits on LKAS_COMMAND byte 0. Stock 1.0 DBC has no names for these,
-# so they are stamped after packing. Bit 7 is WP_CONTROL, bit 6 is WP_ACTIVE.
-# Torque lives in bits 2-0, LKAS_CONTROL_BIT is bit 4, so these do not overlap.
+# so they are stamped after packing. Matches the beta DBC:
+# WP_CONTROL bit 7, WP_ACTIVE bit 6. Torque starts at bit 2, control bit is bit 4.
 WP_CONTROL_MASK = 0x80
 WP_ACTIVE_MASK = 0x40
 
@@ -75,15 +75,15 @@ def create_lkas_command(packer, CP, apply_torque, lkas_control_bit):
   return packer.make_can_msg("LKAS_COMMAND", 0, values)
 
 
-def apply_white_panda_bits(msg, wp_active):
-  """Stamp the spoof bits only while the spoof is wanted. Above the EPS floor the stock message is sent unchanged."""
-  if not wp_active:
-    return msg
+def apply_white_panda_bits(msg, lat_active):
+  """Beta always set WP_CONTROL. WP_ACTIVE follows lateral, which is what tells the White Panda to let the EPS accept torque under 39 mph."""
   addr, dat, bus = msg
   if not dat:
     return msg
   raw = bytearray(dat)
-  raw[0] |= WP_CONTROL_MASK | WP_ACTIVE_MASK
+  raw[0] |= WP_CONTROL_MASK
+  if lat_active:
+    raw[0] |= WP_ACTIVE_MASK
   raw[-1] = chrysler_checksum(addr, None, raw) & 0xFF
   return addr, bytes(raw), bus
 
