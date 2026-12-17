@@ -56,12 +56,10 @@ class CarInterface(CarInterfaceBase):
       ret.steerActuatorDelay = 0.15
 
     elif candidate in (CAR.JEEP_GRAND_CHEROKEE, CAR.JEEP_GRAND_CHEROKEE_2019):
+      # jvePilot beta default. Leave the torque tune from configure_torque_tune
+      # (kp 1.0, kf 1.0, ki 0.3). Stock PID ki is what boats when the Jeep is
+      # offset from the path. Beta only switched to PID if the toggle was on.
       ret.steerActuatorDelay = 0.2
-
-      ret.lateralTuning.init('pid')
-      ret.lateralTuning.pid.kpBP, ret.lateralTuning.pid.kiBP = [[9., 20.], [9., 20.]]
-      ret.lateralTuning.pid.kpV, ret.lateralTuning.pid.kiV = [[0.15, 0.30], [0.03, 0.05]]
-      ret.lateralTuning.pid.kf = 0.00006
 
     # Ram
     elif candidate == CAR.RAM_1500_5TH_GEN:
