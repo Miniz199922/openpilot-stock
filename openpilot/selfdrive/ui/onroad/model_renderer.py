@@ -19,20 +19,25 @@ STOCK_PATH_GRADIENT = Gradient(
   stops=[0.0, 0.5, 1.0],
 )
 
-# Red on the outside of the lane line. Fades out. Does not cover the green path.
+# Soft red band in the next lane. Fades out before the end of the green path.
 BLIND_PATH_GRADIENT = Gradient(
   start=(0.0, 1.0),
   end=(0.0, 0.0),
   colors=[
-    rl.Color(255, 0, 0, 230),
-    rl.Color(255, 0, 0, 200),
-    rl.Color(255, 0, 0, 90),
-    rl.Color(255, 0, 0, 0),
+    rl.Color(255, 20, 20, 190),
+    rl.Color(255, 20, 20, 140),
+    rl.Color(255, 30, 30, 50),
+    rl.Color(255, 20, 20, 0),
   ],
-  stops=[0.0, 0.25, 0.55, 1.0],
+  stops=[0.0, 0.18, 0.45, 0.8],
 )
-# Whole band sits outside the line. Inner edge is the lane line.
-BLIND_LINE_HALF_WIDTH = 0.28
+# Green path is +/- 0.9 m. This band starts just outside it.
+BLIND_INNER = 1.15
+BLIND_OUTER = 2.35
+BLIND_LINE_HALF_WIDTH = (BLIND_OUTER - BLIND_INNER) / 2.0
+BLIND_CENTER = (BLIND_OUTER + BLIND_INNER) / 2.0
+# Drop the first meters so the band does not shoot into the screen corners.
+BLIND_MIN_X = 6.0
 
 
 @dataclass
@@ -278,32 +283,33 @@ class ModelRenderer(Widget):
       draw_polygon(self._rect, road_edge.projected_points, color)
 
   def _draw_blindspots(self):
-    """Red band just outside the lane line, same length as the green path.
+    """Red band beside the green path, same length, not on top of it.
 
-    Lane line 1 is left, 2 is right. Model y is negative on the left.
-    The band is shifted fully into the next lane so it cannot cover the path.
+    Built from the path itself so it stays parallel. The near points are
+    dropped so it does not flare into the corners of the screen.
     """
     if not ui_state.received_since_started("carState"):
       return
+    if self._path.raw_points.shape[0] < 2:
+      return
     cs = ui_state.sm["carState"]
-    # Developer test switch. Forces both sides so the lines can be checked
-    # without a car in the blind spot. Off, only the real sensors draw.
     if self._blindspot_tick % 20 == 0:
       self._blindspot_test = self._blindspot_params.get_bool("BlindspotTest")
     self._blindspot_tick += 1
     test = self._blindspot_test
     max_distance = self._path_draw_distance
-    for active, idx, y_sign in (
-      (test or bool(cs.leftBlindspot), 1, -1.0),
-      (test or bool(cs.rightBlindspot), 2, 1.0),
+    for active, y_sign in (
+      (test or bool(cs.leftBlindspot), -1.0),
+      (test or bool(cs.rightBlindspot), 1.0),
     ):
       if not active:
         continue
-      line = self._lane_lines[idx].raw_points
+      line = self._path.raw_points
+      line = line[line[:, 0] >= BLIND_MIN_X]
       if line.shape[0] < 2:
         continue
       shifted = line.copy()
-      shifted[:, 1] = shifted[:, 1] + y_sign * BLIND_LINE_HALF_WIDTH
+      shifted[:, 1] = shifted[:, 1] + y_sign * BLIND_CENTER
       max_idx = self._get_path_length_idx(shifted[:, 0], max_distance)
       poly = self._map_line_to_polygon(
         shifted, BLIND_LINE_HALF_WIDTH, self._path_offset_z, max_idx, max_distance, allow_invert=False
