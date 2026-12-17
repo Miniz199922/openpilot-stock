@@ -98,9 +98,15 @@ class Controls:
     # Check which actuators can be enabled
     standstill = abs(CS.vEgo) <= 0.3 or CS.standstill
     # LKAS without Set. ACC on and in Drive is enough, same as the old beta.
-    acc_on = (bool(CS.cruiseState.available) and CS.gearShifter == car.CarState.GearShifter.drive
+    # Brake cancels ACC. On Chrysler that was dropping lateral, the cluster
+    # went white, and the dash showed Lane Departure Detected. Hold lateral
+    # through the pedal for Jeep, Pacifica, Durango, and Ram.
+    hold_lat = self.CP.brand == "chrysler" and bool(CS.brakePressed)
+    acc_on = ((bool(CS.cruiseState.available) or hold_lat)
+              and CS.gearShifter == car.CarState.GearShifter.drive
               and not CS.seatbeltUnlatched)
-    CC.latActive = (self.sm['selfdriveState'].active or acc_on) and not CS.steerFaultTemporary and not CS.steerFaultPermanent and \
+    steer_blocked = CS.steerFaultPermanent or (CS.steerFaultTemporary and not hold_lat)
+    CC.latActive = (self.sm['selfdriveState'].active or acc_on) and not steer_blocked and \
                    (not standstill or self.CP.steerAtStandstill)
     CC.longActive = CC.enabled and not any(e.overrideLongitudinal for e in self.sm['onroadEvents']) and self.CP.openpilotLongitudinalControl
 
