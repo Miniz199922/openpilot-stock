@@ -2,6 +2,7 @@ import colorsys
 import numpy as np
 import raylib_nb as rl
 from dataclasses import dataclass, field
+from openpilot.common.params import Params
 from openpilot.selfdrive.locationd.calibrationd import HEIGHT_INIT
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.polygon import draw_polygon, Gradient
@@ -76,6 +77,9 @@ class ModelRenderer(Widget):
       colors=[],
       stops=[],
     )
+    self._blindspot_params = Params()
+    self._blindspot_test = False
+    self._blindspot_tick = 0
 
   def set_transform(self, transform: np.ndarray):
     self._car_space_transform = transform.astype(np.float32)
@@ -282,10 +286,16 @@ class ModelRenderer(Widget):
     if not ui_state.received_since_started("carState"):
       return
     cs = ui_state.sm["carState"]
+    # Developer test switch. Forces both sides so the lines can be checked
+    # without a car in the blind spot. Off, only the real sensors draw.
+    if self._blindspot_tick % 20 == 0:
+      self._blindspot_test = self._blindspot_params.get_bool("BlindspotTest")
+    self._blindspot_tick += 1
+    test = self._blindspot_test
     max_distance = self._path_draw_distance
     for active, idx, y_sign in (
-      (bool(cs.leftBlindspot), 1, -1.0),
-      (bool(cs.rightBlindspot), 2, 1.0),
+      (test or bool(cs.leftBlindspot), 1, -1.0),
+      (test or bool(cs.rightBlindspot), 2, 1.0),
     ):
       if not active:
         continue

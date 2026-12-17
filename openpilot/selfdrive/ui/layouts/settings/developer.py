@@ -90,6 +90,13 @@ class DeveloperLayout(Widget):
     )
     self._on_enable_ui_debug(self._params.get_bool("ShowDebugInfo"))
 
+    self._blindspot_test_toggle = toggle_item(
+      lambda: tr("Test blind spot lines"),
+      description=lambda: tr("Draws the left and right lines with no car beside you. Turn this off when you are done looking."),
+      initial_state=self._params.get_bool("BlindspotTest"),
+      callback=self._on_blindspot_test,
+    )
+
     self._scroller = Scroller([
       self._adb_toggle,
       self._ssh_toggle,
@@ -99,6 +106,7 @@ class DeveloperLayout(Widget):
       self._lat_maneuver_toggle,
       self._alpha_long_toggle,
       self._ui_debug_toggle,
+      self._blindspot_test_toggle,
     ], line_separator=True, spacing=0)
 
     # Toggles should be not available to change in onroad state
@@ -147,6 +155,7 @@ class DeveloperLayout(Widget):
       ("LateralManeuverMode", self._lat_maneuver_toggle),
       ("AlphaLongitudinalEnabled", self._alpha_long_toggle),
       ("ShowDebugInfo", self._ui_debug_toggle),
+      ("BlindspotTest", self._blindspot_test_toggle),
     ):
       item.action_item.set_state(self._params.get_bool(key))
 
@@ -154,6 +163,9 @@ class DeveloperLayout(Widget):
     self._params.put_bool("ShowDebugInfo", state, block=True)
     gui_app.set_show_touches(state)
     gui_app.set_show_fps(state)
+
+  def _on_blindspot_test(self, state: bool):
+    self._params.put_bool("BlindspotTest", state, block=True)
 
   def _on_enable_adb(self, state: bool):
     self._params.put_bool("AdbEnabled", state, block=True)
