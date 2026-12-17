@@ -105,8 +105,8 @@ class DeveloperLayout(Widget):
     )
 
     self._cruise_step_toggle = toggle_item(
-      lambda: tr("5 mph cruise step (Jeeps only)"),
-      description=lambda: tr("A tap of set + or set - moves cruise 5 mph. Hold the button and it stays 1 mph. Off keeps every press at 1 mph."),
+      lambda: tr("5 mph cruise step"),
+      description=lambda: tr("Jeep, Pacifica, and Ram. A tap of set + or set - moves cruise 5 mph. Hold the button and it stays 1 mph. Off keeps every press at 1 mph."),
       initial_state=self._params.get_bool("CruiseStep5"),
       callback=self._on_cruise_step,
     )

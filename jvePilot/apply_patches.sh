@@ -57,8 +57,37 @@ p = sys.argv[1]
 t = open(p).read()
 old = '    self.button_counter = cp.vl["CRUISE_BUTTONS"]["COUNTER"]\n'
 new = old + '''    # jve set speed buttons
+    try:
+      self.acc_set_up = cp.vl["CRUISE_BUTTONS"]["ACC_Accel"] == 1
+      self.acc_set_down = cp.vl["CRUISE_BUTTONS"]["ACC_Decel"] == 1
+    except Exception:
+      self.acc_set_up = False
+      self.acc_set_down = False
+'''
+if old not in t:
+    sys.exit(0)
+open(p, "w").write(t.replace(old, new, 1))
+PY
+fi
+
+# If an earlier boot added the bare button reads, wrap them so a Ram
+# without those signals cannot take the car down.
+if [ -f "$CS" ] && grep -q 'self.acc_set_up = cp.vl\["CRUISE_BUTTONS"\]\["ACC_Accel"\] == 1' "$CS" 2>/dev/null; then
+  python3 - "$CS" << 'PY'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+old = '''    # jve set speed buttons
     self.acc_set_up = cp.vl["CRUISE_BUTTONS"]["ACC_Accel"] == 1
     self.acc_set_down = cp.vl["CRUISE_BUTTONS"]["ACC_Decel"] == 1
+'''
+new = '''    # jve set speed buttons
+    try:
+      self.acc_set_up = cp.vl["CRUISE_BUTTONS"]["ACC_Accel"] == 1
+      self.acc_set_down = cp.vl["CRUISE_BUTTONS"]["ACC_Decel"] == 1
+    except Exception:
+      self.acc_set_up = False
+      self.acc_set_down = False
 '''
 if old not in t:
     sys.exit(0)

@@ -7,6 +7,18 @@ from opendbc.car.interfaces import CarControllerBase
 
 GearShifter = structs.CarState.GearShifter
 
+# Jeep, Pacifica, and Ram share the same set + / set - buttons.
+_CRUISE_STEP_CARS = {
+  CAR.JEEP_GRAND_CHEROKEE,
+  CAR.JEEP_GRAND_CHEROKEE_2019,
+  CAR.CHRYSLER_PACIFICA_2018,
+  CAR.CHRYSLER_PACIFICA_2018_HYBRID,
+  CAR.CHRYSLER_PACIFICA_2019_HYBRID,
+  CAR.CHRYSLER_PACIFICA_2020,
+  CAR.RAM_1500_5TH_GEN,
+  CAR.RAM_HD_5TH_GEN,
+}
+
 # 2 mph. Below this, LKAS stays off so the wheel is light while creeping.
 JVE_CRAWL_SPEED = 2.0 * 0.44704
 # Parking-lot turn: under 8 mph with the wheel already well off center.
@@ -210,7 +222,7 @@ class CarController(CarControllerBase):
         self.brake_hold_decel, False, das))
 
   def _speed_step_enabled(self):
-    if self.CP.carFingerprint not in (CAR.JEEP_GRAND_CHEROKEE, CAR.JEEP_GRAND_CHEROKEE_2019):
+    if self.CP.carFingerprint not in _CRUISE_STEP_CARS:
       return False
     if self._step_params is None or self.frame % 50 == 0:
       from openpilot.common.params import Params
