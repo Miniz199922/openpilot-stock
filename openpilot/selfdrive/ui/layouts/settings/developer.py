@@ -90,13 +90,6 @@ class DeveloperLayout(Widget):
     )
     self._on_enable_ui_debug(self._params.get_bool("ShowDebugInfo"))
 
-    self._blindspot_test_toggle = toggle_item(
-      lambda: tr("Test blind spot lines"),
-      description=lambda: tr("Draws the left and right lines with no car beside you. Turn this off when you are done looking."),
-      initial_state=self._params.get_bool("BlindspotTest"),
-      callback=self._on_blindspot_test,
-    )
-
     self._brake_hold_toggle = toggle_item(
       lambda: tr("Brake hold (Jeep and Pacifica)"),
       description=lambda: tr("After ACC stops the car, it keeps the brake until you press the gas, the brake, or cancel. Off leaves stock ACC alone."),
@@ -113,7 +106,6 @@ class DeveloperLayout(Widget):
       self._lat_maneuver_toggle,
       self._alpha_long_toggle,
       self._ui_debug_toggle,
-      self._blindspot_test_toggle,
       self._brake_hold_toggle,
     ], line_separator=True, spacing=0)
 
@@ -163,7 +155,6 @@ class DeveloperLayout(Widget):
       ("LateralManeuverMode", self._lat_maneuver_toggle),
       ("AlphaLongitudinalEnabled", self._alpha_long_toggle),
       ("ShowDebugInfo", self._ui_debug_toggle),
-      ("BlindspotTest", self._blindspot_test_toggle),
       ("BrakeHold", self._brake_hold_toggle),
     ):
       item.action_item.set_state(self._params.get_bool(key))
@@ -172,9 +163,6 @@ class DeveloperLayout(Widget):
     self._params.put_bool("ShowDebugInfo", state, block=True)
     gui_app.set_show_touches(state)
     gui_app.set_show_fps(state)
-
-  def _on_blindspot_test(self, state: bool):
-    self._params.put_bool("BlindspotTest", state, block=True)
 
   def _on_brake_hold(self, state: bool):
     self._params.put_bool("BrakeHold", state, block=True)

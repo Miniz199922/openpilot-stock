@@ -14,14 +14,13 @@ What the overlay turns on:
 - Jeep Grand Cherokee software speed floor off, panda or not. Pacifica and Ram keep about 39 mph unless a White Panda is seen or `jvePilot.settings.steer.noMinimum` is set.
 - ACC On by itself for the first few seconds after openpilot starts, until the car reports ACC available.
 - The wheel stays light in park, reverse, and a slow parking turn.
-- Jeep display speed matched to the dash.
-- Blind-spot band beside the green path when the car reports a car there.
+- The comma shows wheel speed. The dash reads a little higher.
+- A red line beside the green path when a car is in your blind spot.
 
 Developer switches, off until you turn them on:
 
 - Brake hold (Jeep and Pacifica).
-- Test blind spot lines.
 
-The 1.0 driving model is unchanged. Steering is the known-good behavior. Vision longitudinal is not part of this release.
+The car's own cruise still does the speed. Vision longitudinal is not part of this release.
 
 See [README.md](README.md) for the details.
