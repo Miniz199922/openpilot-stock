@@ -192,8 +192,8 @@ class CarController(CarControllerBase):
     return self._brake_hold_on
 
   def _brake_hold(self, CC, CS, can_sends):
-    """Beta chill-mode hold. After ACC has stopped the Jeep, keep the brake
-    until the driver presses the gas, the brake, or cancel."""
+    """Beta hold. Car state latches it and keeps cruise shown as on. This only
+    sends the Jeep's own brake value after the Jeep has let go."""
     if not self._brake_hold_enabled():
       CS.brake_hold = False
       return
@@ -204,11 +204,11 @@ class CarController(CarControllerBase):
     self.last_das_3_counter = das["COUNTER"]
 
     if (not CS.brake_hold and CS.cruise_active_actual and CS.acc_decelerating
-        and CS.out.standstill and CS.forward_gear):
+        and CS.out.standstill and CS.forward_gear and not CS.out.gasPressed and not CS.out.brakePressed):
       CS.brake_hold = True
 
     if CS.brake_hold and (
-      not CC.enabled or not CS.out.cruiseState.enabled
+      not CS.out.cruiseState.enabled
       or CS.acc_accelerating or not CS.out.standstill
       or CC.cruiseControl.cancel or bool(getattr(CS, "acc_cancel", False))
       or CS.out.gasPressed or CS.out.brakePressed or not CS.forward_gear
