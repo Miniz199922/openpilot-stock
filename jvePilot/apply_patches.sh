@@ -68,15 +68,17 @@ block = '''    # jve brake hold state. Steering does not use this.
         self._brake_hold_on = False
     if not getattr(self, "_brake_hold_on", False):
       self.brake_hold = False
-    elif (not self.brake_hold and self.cruise_active_actual and self.acc_decelerating
-          and ret.standstill and self.forward_gear and not ret.gasPressed and not ret.brakePressed):
+    elif (not self.brake_hold and self.cruise_active_actual and self.forward_gear
+          and not ret.gasPressed and not ret.brakePressed
+          and (ret.vEgo < 0.5 or ret.cruiseState.standstill)):
       self.brake_hold = True
-    if self.brake_hold and (ret.gasPressed or ret.brakePressed or self.acc_accelerating
-                            or not ret.standstill or not self.forward_gear):
+    if self.brake_hold and (ret.gasPressed or ret.brakePressed or not self.forward_gear or ret.vEgo > 1.0):
       self.brake_hold = False
-    # Beta: once the Jeep drops cruise at a stop, tell openpilot it is still on.
-    if self.brake_hold and ret.standstill and self.forward_gear and not ret.cruiseState.enabled:
-      ret.cruiseState.enabled = bool(ret.cruiseState.available)
+    # The wheels still read about 0.1 mph when the Jeep is stopped, so the
+    # stock standstill bit stays off. Keep cruise on anyway.
+    if self.brake_hold and self.forward_gear and ret.vEgo < 1.0 and not ret.cruiseState.enabled:
+      ret.cruiseState.enabled = True
+      ret.cruiseState.available = True
       ret.cruiseState.standstill = True
     try:
       self.acc_cancel = cp.vl["CRUISE_BUTTONS"]["ACC_Cancel"] == 1

@@ -203,13 +203,13 @@ class CarController(CarControllerBase):
     changed = das["COUNTER"] != self.last_das_3_counter
     self.last_das_3_counter = das["COUNTER"]
 
-    if (not CS.brake_hold and CS.cruise_active_actual and CS.acc_decelerating
-        and CS.out.standstill and CS.forward_gear and not CS.out.gasPressed and not CS.out.brakePressed):
+    stopped = CS.out.vEgo < 0.5 or bool(CS.out.cruiseState.standstill)
+    if (not CS.brake_hold and CS.cruise_active_actual and CS.forward_gear
+        and not CS.out.gasPressed and not CS.out.brakePressed and stopped):
       CS.brake_hold = True
 
     if CS.brake_hold and (
-      not CS.out.cruiseState.enabled
-      or CS.acc_accelerating or not CS.out.standstill
+      CS.out.vEgo > 1.0
       or CC.cruiseControl.cancel or bool(getattr(CS, "acc_cancel", False))
       or CS.out.gasPressed or CS.out.brakePressed or not CS.forward_gear
     ):
