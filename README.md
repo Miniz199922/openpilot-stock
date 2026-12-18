@@ -6,6 +6,8 @@
   <b>openpilot 1.0 for Chrysler, with White Panda support.</b>
   <br>
   Jeep Grand Cherokee, Pacifica, and Ram. City steering on the Grand Cherokee. Brake hold for Jeep and Pacifica. Stock ACC for speed.
+  <br>
+  comma 3X and comma four. The original comma 3 uses <a href="https://github.com/Miniz199922/openpilot-jve/tree/jvePilot-beta">jvePilot-beta</a>.
 </p>
 
 <p>

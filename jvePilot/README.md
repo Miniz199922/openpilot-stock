@@ -1,6 +1,8 @@
 # jvePilot on 1.0
 
-openpilot 1.0 for Chrysler and Jeep. Comma 3 or newer. A White Panda works with this code.
+openpilot 1.0 for Chrysler and Jeep. It runs on a comma 3X and a comma four. A White Panda works with this code.
+
+The original comma 3 cannot run this branch. Use the beta instead: [jvePilot-beta](https://github.com/Miniz199922/openpilot-jve/tree/jvePilot-beta).
 
 Install: see [APPLY.md](APPLY.md).
 
