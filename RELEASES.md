@@ -1,21 +1,23 @@
 jvePilot 1.0
 ============
 
-Chrysler on openpilot 1.0. Stock driving. White Panda works.
+Chrysler on openpilot 1.0. A White Panda works. Speed is the car's own ACC.
 
+* Steering
+  * Grand Cherokee: slower torque steps in town, so it does not overshoot a sharper turn. Highway stays on the 1.0 tune.
+  * The wheel stays light in park, reverse, neutral, with the seatbelt off, and in a slow parking turn.
+  * Jeep Grand Cherokee: the software speed floor is off, panda or not. Without a White Panda the rack can still refuse the wheel below its limit.
+  * Pacifica and Ram: their own 1.0 torque values, the same numbers the beta used. The floor stays about 39 mph unless the panda is seen (0x4FF) or `jvePilot.settings.steer.noMinimum` is on.
 * White Panda
   * Every Chrysler steering command sets the White Panda bits.
   * The "in use" bit is always set. The "allow low speed" bit is set only while openpilot is actually steering.
-  * That is what lets a White Panda move the wheel under 39 mph.
-  * Jeep Grand Cherokee: the software speed floor is off, panda or not. Without a White Panda the Jeep's own steering can still refuse the wheel below its limit.
-  * Pacifica and Ram: the software floor stays about 39 mph unless the panda is seen (0x4FF) or `jvePilot.settings.steer.noMinimum` is on.
+* Speed on screen is the wheel speed. The dash reads about 5% higher. 40 on the speedometer is about 38 on the comma.
 * Developer switches, all off until you turn them on
-  * Brake hold (Jeep and Pacifica). After ACC has stopped the car, it keeps the brake until you press the gas, the brake, or cancel.
-  * Test blind spot lines. Draws both red bands with no car beside you, so you can look at them.
+  * Brake hold (Jeep and Pacifica). After ACC lets go of a stop, it keeps the brake. Gas, brake, or cancel releases it. When the car ahead pulls away, it presses Resume. Driven on a Grand Cherokee. Not driven on a Pacifica yet.
+  * Test blind spot lines. Draws both red bands with no car beside you.
 * Blind spot band sits beside the green path, the same length, and only when the car reports a car there.
-* Jeep speed on screen is scaled to the dash. A reading that was 33 is shown as 35.
-* The wheel stays light in park, reverse, and a slow parking turn.
-* Steering is the known-good 1.0 behavior. Longitudinal control is not part of this release.
+* Longitudinal control is not part of this release.
+
 
 Version 1.0 (2026-12-15)
 ========================

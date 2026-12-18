@@ -5,7 +5,7 @@
 <p>
   <b>openpilot 1.0 for Chrysler, with White Panda support.</b>
   <br>
-  Jeep Grand Cherokee, Pacifica, and Ram. Stock 1.0 driving. The extras are switches, and they start off.
+  Jeep Grand Cherokee, Pacifica, and Ram. City steering on the Grand Cherokee. Brake hold for Jeep and Pacifica. Stock ACC for speed.
 </p>
 
 <p>
