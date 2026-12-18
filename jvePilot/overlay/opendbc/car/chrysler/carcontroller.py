@@ -7,6 +7,15 @@ from opendbc.car.interfaces import CarControllerBase
 
 GearShifter = structs.CarState.GearShifter
 
+# Same Chrysler brake message. Ram is not included.
+_BRAKE_HOLD_CARS = {
+  CAR.JEEP_GRAND_CHEROKEE,
+  CAR.JEEP_GRAND_CHEROKEE_2019,
+  CAR.CHRYSLER_PACIFICA_2018,
+  CAR.CHRYSLER_PACIFICA_2018_HYBRID,
+  CAR.CHRYSLER_PACIFICA_2019_HYBRID,
+  CAR.CHRYSLER_PACIFICA_2020,
+}
 # Jeep, Pacifica, and Ram share the same set + / set - buttons.
 _CRUISE_STEP_CARS = {
   CAR.JEEP_GRAND_CHEROKEE,
@@ -178,7 +187,7 @@ class CarController(CarControllerBase):
     return False
 
   def _brake_hold_enabled(self):
-    if self.CP.carFingerprint not in (CAR.JEEP_GRAND_CHEROKEE, CAR.JEEP_GRAND_CHEROKEE_2019):
+    if self.CP.carFingerprint not in _BRAKE_HOLD_CARS:
       return False
     if self._bh_params is None or self.frame % 50 == 0:
       from openpilot.common.params import Params

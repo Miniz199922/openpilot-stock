@@ -98,8 +98,8 @@ class DeveloperLayout(Widget):
     )
 
     self._brake_hold_toggle = toggle_item(
-      lambda: tr("Brake hold (Jeeps only)"),
-      description=lambda: tr("Beta chill-mode hold. After ACC stops the Jeep, it keeps the brake until you press the gas, the brake, or cancel. Off leaves stock ACC alone."),
+      lambda: tr("Brake hold (Jeep and Pacifica)"),
+      description=lambda: tr("After ACC stops the car, it keeps the brake until you press the gas, the brake, or cancel. Off leaves stock ACC alone."),
       initial_state=self._params.get_bool("BrakeHold"),
       callback=self._on_brake_hold,
     )

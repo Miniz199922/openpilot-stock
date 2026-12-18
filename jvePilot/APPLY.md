@@ -19,7 +19,7 @@ What the overlay turns on:
 
 Developer switches, off until you turn them on:
 
-- Brake hold (Jeeps only).
+- Brake hold (Jeep and Pacifica).
 - 5 mph cruise step for Jeep, Pacifica, and Ram. A tap is 5. A hold stays 1.
 - Test blind spot lines.
 

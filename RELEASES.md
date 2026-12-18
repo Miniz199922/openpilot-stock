@@ -10,7 +10,7 @@ Chrysler on openpilot 1.0. Stock driving. White Panda works.
   * Jeep Grand Cherokee: the software speed floor is off, panda or not. Without a White Panda the Jeep's own steering can still refuse the wheel below its limit.
   * Pacifica and Ram: the software floor stays about 39 mph unless the panda is seen (0x4FF) or `jvePilot.settings.steer.noMinimum` is on.
 * Developer switches, all off until you turn them on
-  * Brake hold (Jeeps only). After ACC has stopped the Jeep, it keeps the brake until you press the gas, the brake, or cancel.
+  * Brake hold (Jeep and Pacifica). After ACC has stopped the car, it keeps the brake until you press the gas, the brake, or cancel.
   * 5 mph cruise step. Jeep, Pacifica, and Ram. A tap of set + or set - is 5 mph. Hold the button and it stays 1 mph.
   * Test blind spot lines. Draws both red bands with no car beside you, so you can look at them.
 * Blind spot band sits beside the green path, the same length, and only when the car reports a car there.

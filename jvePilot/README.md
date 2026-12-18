@@ -30,7 +30,7 @@ Settings, Developer. All of these start off.
 
 | Switch | Cars | What it does |
 | --- | --- | --- |
-| Brake hold (Jeeps only) | Grand Cherokee | After ACC has stopped the car, keeps the brake until you press the gas, the brake, or cancel. |
+| Brake hold (Jeep and Pacifica) | Grand Cherokee, Pacifica | After ACC has stopped the car, keeps the brake until you press the gas, the brake, or cancel. |
 | 5 mph cruise step | Jeep, Pacifica, Ram | A tap of set + or set - is 5 mph. Hold the button and it stays 1 mph. |
 | Test blind spot lines | any | Draws both red bands with no car beside you. Turn it off when you are done looking. |
 
