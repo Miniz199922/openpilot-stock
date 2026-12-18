@@ -16,6 +16,7 @@ class CarState(CarStateBase):
     self.auto_high_beam = 0
     self.button_counter = 0
     self.lkas_car_model = -1
+    self.above_steer_angle_alert = False
 
     if CP.carFingerprint in RAM_CARS:
       self.shifter_values = can_define.dv["Transmission_Status"]["Gear_State"]
@@ -102,8 +103,6 @@ class CarState(CarStateBase):
         _stopped_gears.append(getattr(structs.CarState.GearShifter, _name))
     self.forward_gear = ret.gearShifter not in tuple(_stopped_gears)
     wheels_stopped = ret.vEgo < 0.5 or ret.cruiseState.standstill
-    if wheels_stopped:
-      ret.standstill = True
     self._bh_frame = getattr(self, "_bh_frame", 0) + 1
     if getattr(self, "_bh_params", None) is None or self._bh_frame % 50 == 0:
       try:
@@ -128,7 +127,11 @@ class CarState(CarStateBase):
       ret.cruiseState.enabled = True
       ret.cruiseState.available = True
       ret.cruiseState.standstill = True
-      ret.standstill = True
+      # 0.01 m/s is just above the 0.001 cutoff, so this is not a dead stop.
+      if ret.vEgo < 0.01:
+        ret.vEgo = 0.01
+        ret.vEgoRaw = 0.01
+      ret.standstill = False
     try:
       self.acc_cancel = cp.vl["CRUISE_BUTTONS"]["ACC_Cancel"] == 1
     except Exception:
@@ -140,7 +143,22 @@ class CarState(CarStateBase):
       self.auto_high_beam = cp_cam.vl["DAS_6"]['AUTO_HIGH_BEAM_ON']
       ret.steerFaultTemporary = cp.vl["EPS_3"]["DASM_FAULT"] == 1
     else:
-      ret.steerFaultTemporary = cp.vl["EPS_2"]["LKAS_TEMPORARY_FAULT"] == 1
+      if abs(ret.steeringAngleDeg) > 200:
+        self.above_steer_angle_alert = True
+      elif abs(ret.steeringAngleDeg) < 180:
+        self.above_steer_angle_alert = False
+      try:
+        backward = cp.vl["ESP_6"]["MOVING_FORWARD"] == 0 and ret.vEgoRaw > 0
+      except Exception:
+        backward = False
+      low_speed_and_turning = ret.vEgoRaw < 1.788 and abs(ret.steeringAngleDeg) > 45
+      ret.steerFaultTemporary = (
+        cp.vl["EPS_2"]["LKAS_TEMPORARY_FAULT"] == 1 or
+        cp.vl["EPS_2"]["LKAS_STATE"] == 12 or
+        self.above_steer_angle_alert or
+        backward or
+        low_speed_and_turning
+      )
       ret.steerFaultPermanent = cp.vl["EPS_2"]["LKAS_STATE"] == 4
 
     # blindspot sensors

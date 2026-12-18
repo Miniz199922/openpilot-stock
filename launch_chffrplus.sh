@@ -53,6 +53,7 @@ jve_apply_overlay() {
     return 0
   fi
   jve_copy_if_diff "$src/opendbc/car/chrysler/carcontroller.py" "$DIR/opendbc_repo/opendbc/car/chrysler/carcontroller.py"
+  jve_copy_if_diff "$src/opendbc/car/chrysler/carstate.py" "$DIR/opendbc_repo/opendbc/car/chrysler/carstate.py"
   jve_copy_if_diff "$src/opendbc/car/chrysler/chryslercan.py" "$DIR/opendbc_repo/opendbc/car/chrysler/chryslercan.py"
   jve_copy_if_diff "$src/opendbc/safety/modes/chrysler.h" "$DIR/opendbc_repo/opendbc/safety/modes/chrysler.h"
   jve_copy_if_diff "$src/opendbc/safety/modes/chrysler_cusw.h" "$DIR/opendbc_repo/opendbc/safety/modes/chrysler_cusw.h"
