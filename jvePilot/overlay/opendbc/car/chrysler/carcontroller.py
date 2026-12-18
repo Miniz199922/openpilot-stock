@@ -98,7 +98,7 @@ class CarController(CarControllerBase):
         self.last_button_frame = self.frame
         can_sends.append(chryslercan.create_cruise_buttons(self.packer, CS.button_counter + 1, das_bus, cancel=True))
 
-      elif CC.cruiseControl.resume and CS.out.standstill:
+      elif CC.cruiseControl.resume and (CS.out.standstill or getattr(CS, "brake_hold", False) or getattr(CS, "_hold_release", False)):
         self.last_button_frame = self.frame
         can_sends.append(chryslercan.create_cruise_buttons(self.packer, CS.button_counter + 1, das_bus, resume=True))
 
@@ -214,6 +214,27 @@ class CarController(CarControllerBase):
       or CS.out.gasPressed or CS.out.brakePressed or not CS.forward_gear
     ):
       CS.brake_hold = False
+      CS._hold_release = False
+      return
+
+    # The planner sets resume when the lead pulls away. Hold the brakes until
+    # that has been true briefly, then let go and press the Jeep's resume.
+    if CS.brake_hold and CC.cruiseControl.resume and not CS.cruise_active_actual:
+      self._resume_frames = getattr(self, "_resume_frames", 0) + 1
+    elif not getattr(CS, "_hold_release", False):
+      self._resume_frames = 0
+
+    if getattr(CS, "_hold_release", False):
+      if CS.cruise_active_actual or CS.out.gasPressed or CS.out.brakePressed or CS.out.vEgo > 1.0:
+        CS._hold_release = False
+        CS.brake_hold = False
+        CS._stop_seen = False
+      return
+
+    if getattr(self, "_resume_frames", 0) >= 20 and CS.brake_hold and not CS.cruise_active_actual:
+      CS._hold_release = True
+      CS.brake_hold = False
+      CS._stop_seen = False
       return
 
     if not CS.brake_hold:

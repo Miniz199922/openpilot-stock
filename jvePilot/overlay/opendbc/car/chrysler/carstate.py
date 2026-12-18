@@ -116,22 +116,39 @@ class CarState(CarStateBase):
           CAR.CHRYSLER_PACIFICA_2019_HYBRID, CAR.CHRYSLER_PACIFICA_2020)
       except Exception:
         self._brake_hold_on = False
-    if self._brake_hold_on and self.cruise_active_actual and self.forward_gear and wheels_stopped and not ret.gasPressed and not ret.brakePressed:
+    if getattr(self, "_hold_release", False):
+      if self.cruise_active_actual or ret.gasPressed or ret.brakePressed or not self.forward_gear or ret.vEgo > 1.0:
+        self._hold_release = False
+        self._stop_seen = False
+        self.brake_hold = False
+      else:
+        # Lead is leaving. Stay shown as on so it does not flash white, but
+        # do not command the brake. The controller is pressing resume.
+        self.brake_hold = False
+        ret.cruiseState.enabled = True
+        ret.cruiseState.available = True
+        ret.cruiseState.standstill = True
+        if ret.vEgo < 0.01:
+          ret.vEgo = 0.01
+          ret.vEgoRaw = 0.01
+        ret.standstill = False
+    elif self._brake_hold_on and self.cruise_active_actual and self.forward_gear and wheels_stopped and not ret.gasPressed and not ret.brakePressed:
       self._stop_seen = True
-    if ret.gasPressed or ret.brakePressed or not self.forward_gear or ret.vEgo > 1.0:
-      self._stop_seen = False
-      self.brake_hold = False
-    elif self._brake_hold_on and self._stop_seen and wheels_stopped:
-      self.brake_hold = True
-    if self.brake_hold and self.forward_gear and ret.vEgo < 1.0:
-      ret.cruiseState.enabled = True
-      ret.cruiseState.available = True
-      ret.cruiseState.standstill = True
-      # 0.01 m/s is just above the 0.001 cutoff, so this is not a dead stop.
-      if ret.vEgo < 0.01:
-        ret.vEgo = 0.01
-        ret.vEgoRaw = 0.01
-      ret.standstill = False
+    if not getattr(self, "_hold_release", False):
+      if ret.gasPressed or ret.brakePressed or not self.forward_gear or ret.vEgo > 1.0:
+        self._stop_seen = False
+        self.brake_hold = False
+      elif self._brake_hold_on and self._stop_seen and wheels_stopped:
+        self.brake_hold = True
+      if self.brake_hold and self.forward_gear and ret.vEgo < 1.0:
+        ret.cruiseState.enabled = True
+        ret.cruiseState.available = True
+        ret.cruiseState.standstill = True
+        # 0.01 m/s is just above the 0.001 cutoff, so this is not a dead stop.
+        if ret.vEgo < 0.01:
+          ret.vEgo = 0.01
+          ret.vEgoRaw = 0.01
+        ret.standstill = False
     try:
       self.acc_cancel = cp.vl["CRUISE_BUTTONS"]["ACC_Cancel"] == 1
     except Exception:
