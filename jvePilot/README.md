@@ -12,7 +12,6 @@ Install: see [APPLY.md](APPLY.md).
 - The wheel stays light when you are parked, in reverse, or making a slow parking turn.
 - Speed is still your car's own cruise. This build does not take over the gas and brake.
 - A red line shows beside the green path when a car is in your blind spot. It is the same length as the green path and sits next to it, not on top of it. Left is the left side. Right is the right side.
-- Brake hold is under Settings, Developer. It is off until you turn it on. It works on a Grand Cherokee and a Pacifica. After cruise stops the car, it keeps you stopped. It lets go if you press the gas, the brake, or cancel. When the car in front drives away, it starts going again on its own.
 
 ## White Panda
 

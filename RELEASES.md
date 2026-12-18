@@ -12,7 +12,6 @@ Chrysler on openpilot 1.0. A White Panda works. Speed is the car's own ACC.
   * Every Chrysler steering command sets the White Panda bits.
   * The "in use" bit is always set. The "allow low speed" bit is set only while openpilot is actually steering.
 * Speed on screen is the wheel speed. The dash reads about 5% higher. 40 on the speedometer is about 38 on the comma.
-* Brake hold is off until you turn it on under Developer. It keeps you stopped after cruise lets go. Gas, brake, or cancel releases it. When the car in front drives away, it goes again. Grand Cherokee and Pacifica.
 * A red line sits beside the green path, the same length, when a car is in your blind spot.
 * Longitudinal control is not part of this release.
 

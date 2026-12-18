@@ -17,10 +17,6 @@ What the overlay turns on:
 - The comma shows wheel speed. The dash reads a little higher.
 - A red line beside the green path when a car is in your blind spot.
 
-Developer switches, off until you turn them on:
-
-- Brake hold (Jeep and Pacifica).
-
 The car's own cruise still does the speed. Vision longitudinal is not part of this release.
 
 See [README.md](README.md) for the details.
