@@ -185,7 +185,8 @@ static bool chrysler_tx_hook(const CANPacket_t *msg) {
     const bool is_acc_on = msg->data[0] == 0x80U;
     const bool is_accel = msg->data[0] == 0x04U;
     const bool is_decel = msg->data[0] == 0x08U;
-    const bool allowed = is_cancel || is_acc_on || ((is_resume || is_accel || is_decel) && safety.controls_allowed);
+    const bool is_release = msg->data[0] == 0U;
+    const bool allowed = is_cancel || is_acc_on || ((is_resume || is_accel || is_decel || is_release) && safety.controls_allowed);
     if (!allowed) {
       tx = false;
     }

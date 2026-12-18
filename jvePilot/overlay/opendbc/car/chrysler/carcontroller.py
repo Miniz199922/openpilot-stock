@@ -241,19 +241,35 @@ class CarController(CarControllerBase):
     return self._cruise_step_5
 
   def _speed_step(self, CS, can_sends, das_bus):
-    """Tap is 5 mph, hold is 1. The car already does the opposite."""
-    if not self._speed_step_enabled():
-      self._set_up_since = None
-      self._set_dn_since = None
+    """Watch the speed the car actually sets. A 1 mph move gets four more. A 5 mph move loses four."""
+    if not self._speed_step_enabled() or not CS.out.cruiseState.enabled:
       self._extra_pulses = 0
+      self._last_set_mph = None
+      return
+    mph = float(CS.out.cruiseState.speed) * 2.2369362920544
+    last = getattr(self, "_last_set_mph", None)
+    self._last_set_mph = mph
+    delta = 0.0 if last is None else mph - last
+    if last is not None and abs(delta) >= 0.4 and not self._extra_pulses:
+      if getattr(self, "_ignore_steps", 0) > 0:
+        self._ignore_steps -= 1
+      elif abs(delta) < 2.6:
+        self._arm_steps("up" if delta > 0 else "down")
+      elif abs(delta) < 7.5:
+        self._arm_steps("down" if delta > 0 else "up")
+    self._send_step_clicks(CS, can_sends, das_bus)
+
+  def _arm_steps(self, kind):
+    self._extra_kind = kind
+    self._extra_pulses = 4
+    self._ignore_steps = 6
+    self._click_phase = "down"
+    self._phase_until = 0.0
+
+  def _send_step_clicks(self, CS, can_sends, das_bus):
+    if not self._extra_pulses:
       return
     now = self.frame * DT_CTRL
-    up = bool(getattr(CS, "acc_set_up", False))
-    down = bool(getattr(CS, "acc_set_down", False))
-    self._note_set_button(up, "_set_up_since", "up", now)
-    self._note_set_button(down, "_set_dn_since", "down", now)
-    if not self._extra_pulses or up or down:
-      return
     phase = getattr(self, "_click_phase", "down")
     until = getattr(self, "_phase_until", 0.0)
     if phase == "down":
@@ -281,21 +297,3 @@ class CarController(CarControllerBase):
     current = (current + 1) & 0xF
     self._btn_counter = current
     return current
-
-  def _note_set_button(self, pressed, since_name, kind, now):
-    since = getattr(self, since_name)
-    if pressed and since is None:
-      setattr(self, since_name, now)
-    elif not pressed and since is not None:
-      held = now - since
-      setattr(self, since_name, None)
-      if self._extra_pulses:
-        return
-      # Tap: the car moved 1, add 4. Hold: the car moved 5, take 4 back.
-      if held < 0.50:
-        self._extra_kind = kind
-      else:
-        self._extra_kind = "down" if kind == "up" else "up"
-      self._extra_pulses = 4
-      self._click_phase = "down"
-      self._phase_until = 0.0

@@ -37,7 +37,7 @@ BLIND_OUTER = 1.75
 BLIND_LINE_HALF_WIDTH = (BLIND_OUTER - BLIND_INNER) / 2.0
 BLIND_CENTER = (BLIND_OUTER + BLIND_INNER) / 2.0
 # Drop the first meters so the band does not shoot into the screen corners.
-BLIND_MIN_X = 6.0
+BLIND_MIN_X = 0.0
 
 
 @dataclass
@@ -285,8 +285,7 @@ class ModelRenderer(Widget):
   def _draw_blindspots(self):
     """Red band beside the green path, same length, not on top of it.
 
-    Built from the path itself so it stays parallel. The near points are
-    dropped so it does not flare into the corners of the screen.
+    Built from the path itself so it stays parallel and reaches the bottom of the screen.
     """
     if not ui_state.received_since_started("carState"):
       return
