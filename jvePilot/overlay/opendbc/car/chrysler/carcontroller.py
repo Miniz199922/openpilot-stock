@@ -241,26 +241,46 @@ class CarController(CarControllerBase):
     return self._cruise_step_5
 
   def _speed_step(self, CS, can_sends, das_bus):
-    """Tap is 5 mph, hold is 1. The Jeep already applies the first 1."""
+    """Tap is 5 mph, hold is 1. The car already does the opposite."""
     if not self._speed_step_enabled():
       self._set_up_since = None
       self._set_dn_since = None
       self._extra_pulses = 0
       return
     now = self.frame * DT_CTRL
-    self._note_set_button(bool(getattr(CS, "acc_set_up", False)), "_set_up_since", "up", now)
-    self._note_set_button(bool(getattr(CS, "acc_set_down", False)), "_set_dn_since", "down", now)
-    if not self._extra_pulses:
+    up = bool(getattr(CS, "acc_set_up", False))
+    down = bool(getattr(CS, "acc_set_down", False))
+    self._note_set_button(up, "_set_up_since", "up", now)
+    self._note_set_button(down, "_set_dn_since", "down", now)
+    if not self._extra_pulses or up or down:
       return
-    if getattr(CS, "acc_set_up", False) or getattr(CS, "acc_set_down", False):
-      return
-    if (self.frame - self._extra_last) * DT_CTRL < 0.12:
-      return
-    self._extra_last = self.frame
-    self._extra_pulses -= 1
-    can_sends.append(chryslercan.create_cruise_buttons(
-      self.packer, CS.button_counter + 1 + self._extra_pulses, das_bus,
-      accel=self._extra_kind == "up", decel=self._extra_kind == "down"))
+    phase = getattr(self, "_click_phase", "down")
+    until = getattr(self, "_phase_until", 0.0)
+    if phase == "down":
+      if until == 0.0:
+        self._phase_until = now + 0.12
+        until = self._phase_until
+      can_sends.append(chryslercan.create_cruise_buttons(
+        self.packer, self._next_button_counter(CS), das_bus,
+        accel=self._extra_kind == "up", decel=self._extra_kind == "down"))
+      if now >= until:
+        self._click_phase = "up"
+        self._phase_until = now + 0.10
+    elif now >= until:
+      can_sends.append(chryslercan.create_cruise_buttons(
+        self.packer, self._next_button_counter(CS), das_bus))
+      self._extra_pulses -= 1
+      self._click_phase = "down"
+      self._phase_until = 0.0
+
+  def _next_button_counter(self, CS):
+    live = int(getattr(CS, "button_counter", 0))
+    current = getattr(self, "_btn_counter", live)
+    if current <= live:
+      current = live
+    current = (current + 1) & 0xF
+    self._btn_counter = current
+    return current
 
   def _note_set_button(self, pressed, since_name, kind, now):
     since = getattr(self, since_name)
@@ -269,8 +289,13 @@ class CarController(CarControllerBase):
     elif not pressed and since is not None:
       held = now - since
       setattr(self, since_name, None)
-      # Under half a second is a tap. The car already moved 1, so add 4.
-      if held < 0.45 and self._extra_pulses == 0:
-        self._extra_pulses = 4
+      if self._extra_pulses:
+        return
+      # Tap: the car moved 1, add 4. Hold: the car moved 5, take 4 back.
+      if held < 0.50:
         self._extra_kind = kind
-        self._extra_last = self.frame - 1000
+      else:
+        self._extra_kind = "down" if kind == "up" else "up"
+      self._extra_pulses = 4
+      self._click_phase = "down"
+      self._phase_until = 0.0
