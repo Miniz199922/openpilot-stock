@@ -76,7 +76,10 @@ class LatControlTorque(LatControl):
     lateral_accel_deadzone = curvature_deadzone * CS.vEgo ** 2
 
     delay_frames = int(np.clip(lat_delay / self.dt + 1, 1, self.lat_accel_request_buffer_len))
-    expected_lateral_accel = self.lat_accel_request_buffer[-delay_frames]
+    # City, under 45 mph. The 0.2 s delay was still steering the old bend
+    # after the turn ended. Highway keeps the delay.
+    city = self.chrysler and CS.vEgo < 20.0
+    expected_lateral_accel = future_desired_lateral_accel if city else self.lat_accel_request_buffer[-delay_frames]
     setpoint = expected_lateral_accel
     error = setpoint - measurement
 
@@ -87,7 +90,9 @@ class LatControlTorque(LatControl):
     ff = gravity_adjusted_future_lateral_accel
     # latAccelOffset corrects roll compensation bias from device roll misalignment relative to car roll
     ff -= self.torque_params.latAccelOffset
-    ff += get_friction(error + JERK_GAIN * desired_lateral_jerk, lateral_accel_deadzone, FRICTION_THRESHOLD, self.torque_params)
+    # The 0.19 s jerk preview was carrying the wheel past the line in the city.
+    friction_error = error if city else error + JERK_GAIN * desired_lateral_jerk
+    ff += get_friction(friction_error, lateral_accel_deadzone, FRICTION_THRESHOLD, self.torque_params)
 
     if not active:
       output_torque = 0.0

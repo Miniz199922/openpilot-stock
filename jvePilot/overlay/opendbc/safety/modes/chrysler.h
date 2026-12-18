@@ -135,10 +135,10 @@ static void chrysler_rx_hook(const CANPacket_t *msg) {
 static bool chrysler_tx_hook(const CANPacket_t *msg) {
   const TorqueSteeringLimits CHRYSLER_STEERING_LIMITS = {
     .max_torque = 261,
-    .max_rt_delta = 112,
-    .max_rate_up = 3,
-    .max_rate_down = 3,
-    .max_torque_error = 80,
+    .max_rt_delta = 225,
+    .max_rate_up = 6,
+    .max_rate_down = 6,
+    .max_torque_error = 160,
     .type = TorqueMotorLimited,
   };
 

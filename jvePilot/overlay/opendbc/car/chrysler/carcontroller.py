@@ -17,6 +17,13 @@ _BRAKE_HOLD_CARS = {
   CAR.CHRYSLER_PACIFICA_2020,
 }
 
+# Beta Jeep ramp: 6 counts, every frame, under 45 mph. Highway keeps the stock rate.
+_JEEP_RAMP = {
+  CAR.JEEP_GRAND_CHEROKEE,
+  CAR.JEEP_GRAND_CHEROKEE_2019,
+}
+JVE_CITY_SPEED = 20.0
+
 # 2 mph. Below this, LKAS stays off so the wheel is light while creeping.
 JVE_CRAWL_SPEED = 2.0 * 0.44704
 # Parking-lot turn: under 8 mph with the wheel already well off center.
@@ -45,6 +52,9 @@ class CarController(CarControllerBase):
 
     self.packer = CANPacker(dbc_names[Bus.pt])
     self.params = CarControllerParams(CP)
+    self._steer_step = self.params.STEER_STEP
+    self._steer_up = self.params.STEER_DELTA_UP
+    self._steer_down = self.params.STEER_DELTA_DOWN
     self.brake_hold_decel = 0.0
     self.last_das_3_counter = -1
     self._brake_hold_on = False
@@ -111,6 +121,14 @@ class CarController(CarControllerBase):
 
     # steering. Same shape as the beta: bit follows lat, torque only with the bit,
     # White Panda control bit on every frame, active bit only while steering.
+    if self.CP.carFingerprint in _JEEP_RAMP and CS.out.vEgo < JVE_CITY_SPEED:
+      self.params.STEER_STEP = 1
+      self.params.STEER_DELTA_UP = 6
+      self.params.STEER_DELTA_DOWN = 6
+    else:
+      self.params.STEER_STEP = self._steer_step
+      self.params.STEER_DELTA_UP = self._steer_up
+      self.params.STEER_DELTA_DOWN = self._steer_down
     if self.frame % self.params.STEER_STEP == 0:
       lkas_control_bit = lat
       if lkas_control_bit and not self.lkas_control_bit_prev:
