@@ -16,17 +16,6 @@ _BRAKE_HOLD_CARS = {
   CAR.CHRYSLER_PACIFICA_2019_HYBRID,
   CAR.CHRYSLER_PACIFICA_2020,
 }
-# Jeep, Pacifica, and Ram share the same set + / set - buttons.
-_CRUISE_STEP_CARS = {
-  CAR.JEEP_GRAND_CHEROKEE,
-  CAR.JEEP_GRAND_CHEROKEE_2019,
-  CAR.CHRYSLER_PACIFICA_2018,
-  CAR.CHRYSLER_PACIFICA_2018_HYBRID,
-  CAR.CHRYSLER_PACIFICA_2019_HYBRID,
-  CAR.CHRYSLER_PACIFICA_2020,
-  CAR.RAM_1500_5TH_GEN,
-  CAR.RAM_HD_5TH_GEN,
-}
 
 # 2 mph. Below this, LKAS stays off so the wheel is light while creeping.
 JVE_CRAWL_SPEED = 2.0 * 0.44704
@@ -60,13 +49,6 @@ class CarController(CarControllerBase):
     self.last_das_3_counter = -1
     self._brake_hold_on = False
     self._bh_params = None
-    self._cruise_step_5 = False
-    self._step_params = None
-    self._set_up_since = None
-    self._set_dn_since = None
-    self._extra_pulses = 0
-    self._extra_kind = None
-    self._extra_last = 0
 
   def _calibration_done(self):
     """LKAS stays off only while 1.0 reports the camera is not calibrated."""
@@ -115,11 +97,6 @@ class CarController(CarControllerBase):
         can_sends.append(chryslercan.create_cruise_buttons(self.packer, CS.button_counter + 1, das_bus, acc_on=True))
       elif CS.out.cruiseState.available:
         self.auto_enable_acc = False
-
-      try:
-        self._speed_step(CS, can_sends, das_bus)
-      except Exception:
-        pass
 
     # HUD alerts. Green only while the bit is really commanding.
     if self.frame % 25 == 0:
@@ -229,71 +206,3 @@ class CarController(CarControllerBase):
       can_sends.append(chryslercan.das_3_command(
         self.packer, 2 if changed else 3, False, False, None, 2, False,
         self.brake_hold_decel, False, das))
-
-  def _speed_step_enabled(self):
-    if self.CP.carFingerprint not in _CRUISE_STEP_CARS:
-      return False
-    if self._step_params is None or self.frame % 50 == 0:
-      from openpilot.common.params import Params
-      if self._step_params is None:
-        self._step_params = Params()
-      self._cruise_step_5 = self._step_params.get_bool("CruiseStep5")
-    return self._cruise_step_5
-
-  def _speed_step(self, CS, can_sends, das_bus):
-    """Watch the speed the car actually sets. A 1 mph move gets four more. A 5 mph move loses four."""
-    if not self._speed_step_enabled() or not CS.out.cruiseState.enabled:
-      self._extra_pulses = 0
-      self._last_set_mph = None
-      return
-    mph = float(CS.out.cruiseState.speed) * 2.2369362920544
-    last = getattr(self, "_last_set_mph", None)
-    self._last_set_mph = mph
-    delta = 0.0 if last is None else mph - last
-    if last is not None and abs(delta) >= 0.4 and not self._extra_pulses:
-      if getattr(self, "_ignore_steps", 0) > 0:
-        self._ignore_steps -= 1
-      elif abs(delta) < 2.6:
-        self._arm_steps("up" if delta > 0 else "down")
-      elif abs(delta) < 7.5:
-        self._arm_steps("down" if delta > 0 else "up")
-    self._send_step_clicks(CS, can_sends, das_bus)
-
-  def _arm_steps(self, kind):
-    self._extra_kind = kind
-    self._extra_pulses = 4
-    self._ignore_steps = 6
-    self._click_phase = "down"
-    self._phase_until = 0.0
-
-  def _send_step_clicks(self, CS, can_sends, das_bus):
-    if not self._extra_pulses:
-      return
-    now = self.frame * DT_CTRL
-    phase = getattr(self, "_click_phase", "down")
-    until = getattr(self, "_phase_until", 0.0)
-    if phase == "down":
-      if until == 0.0:
-        self._phase_until = now + 0.12
-        until = self._phase_until
-      can_sends.append(chryslercan.create_cruise_buttons(
-        self.packer, self._next_button_counter(CS), das_bus,
-        accel=self._extra_kind == "up", decel=self._extra_kind == "down"))
-      if now >= until:
-        self._click_phase = "up"
-        self._phase_until = now + 0.10
-    elif now >= until:
-      can_sends.append(chryslercan.create_cruise_buttons(
-        self.packer, self._next_button_counter(CS), das_bus))
-      self._extra_pulses -= 1
-      self._click_phase = "down"
-      self._phase_until = 0.0
-
-  def _next_button_counter(self, CS):
-    live = int(getattr(CS, "button_counter", 0))
-    current = getattr(self, "_btn_counter", live)
-    if current <= live:
-      current = live
-    current = (current + 1) & 0xF
-    self._btn_counter = current
-    return current

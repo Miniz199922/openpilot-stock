@@ -20,7 +20,6 @@ What the overlay turns on:
 Developer switches, off until you turn them on:
 
 - Brake hold (Jeep and Pacifica).
-- 5 mph cruise step for Jeep, Pacifica, and Ram. A tap is 5. A hold stays 1.
 - Test blind spot lines.
 
 The 1.0 driving model is unchanged. Steering is the known-good behavior. Vision longitudinal is not part of this release.

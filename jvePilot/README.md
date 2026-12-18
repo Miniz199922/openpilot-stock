@@ -31,7 +31,6 @@ Settings, Developer. All of these start off.
 | Switch | Cars | What it does |
 | --- | --- | --- |
 | Brake hold (Jeep and Pacifica) | Grand Cherokee, Pacifica | After ACC has stopped the car, keeps the brake until you press the gas, the brake, or cancel. |
-| 5 mph cruise step | Jeep, Pacifica, Ram | A tap of set + or set - is 5 mph. Hold the button and it stays 1 mph. |
 | Test blind spot lines | any | Draws both red bands with no car beside you. Turn it off when you are done looking. |
 
-Restart once after updating if you turn on brake hold or the 5 mph step. The panda has to allow those messages. Steering does not change when the switches are off.
+Restart once after updating if you turn on brake hold. The panda has to allow that message. Set + and set - are the car's own 1 mph steps. Steering does not change when the switch is off.
