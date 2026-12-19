@@ -96,12 +96,6 @@ class DeveloperLayout(Widget):
       initial_state=self._params.get_bool("BrakeHold"),
       callback=self._on_brake_hold,
     )
-    self._long_screen_toggle = toggle_item(
-      lambda: tr("Long path look"),
-      description=lambda: tr("Colors the driving path like long mode. The car still drives in chill."),
-      initial_state=self._params.get_bool("LongScreen"),
-      callback=self._on_long_screen,
-    )
 
     self._scroller = Scroller([
       self._adb_toggle,
@@ -113,7 +107,6 @@ class DeveloperLayout(Widget):
       self._alpha_long_toggle,
       self._ui_debug_toggle,
       self._brake_hold_toggle,
-      self._long_screen_toggle,
     ], line_separator=True, spacing=0)
 
     # Toggles should be not available to change in onroad state
@@ -173,9 +166,6 @@ class DeveloperLayout(Widget):
 
   def _on_brake_hold(self, state: bool):
     self._params.put_bool("BrakeHold", state, block=True)
-
-  def _on_long_screen(self, state: bool):
-    self._params.put_bool("LongScreen", state, block=True)
 
   def _on_enable_adb(self, state: bool):
     self._params.put_bool("AdbEnabled", state, block=True)
