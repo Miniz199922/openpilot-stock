@@ -324,25 +324,28 @@ class ModelRenderer(Widget):
 
   def _acc_brake_gradient(self):
     """Beta path. Green unless ACC is slowing for the car ahead, then it shifts toward red."""
-    sm = ui_state.sm
-    if not (sm.valid['carState'] and sm.valid['radarState'] and sm.valid['longitudinalPlan']):
+    try:
+      sm = ui_state.sm
+      if not (sm.valid['carState'] and sm.valid['radarState'] and sm.valid['longitudinalPlan']):
+        return None
+      cs = sm['carState']
+      lead = sm['radarState'].leadOne
+      if not (cs.cruiseState.enabled and not cs.gasPressed and not cs.brakePressed and lead.present):
+        return None
+      plan_accel = float(sm['longitudinalPlan'].aTarget)
+      if plan_accel >= 0.0:
+        return None
+      strength = min(1.0, max(0.0, -plan_accel / 2.0))
+      hue = (112.0 * (1.0 - strength)) / 360.0
+      lightness = 0.68 - 0.2 * strength
+      alphas = (0.4 + 0.3 * strength, 0.35 + 0.25 * strength, 0.1 + 0.3 * strength)
+      colors = []
+      for alpha in alphas:
+        red, green, blue = colorsys.hls_to_rgb(hue, lightness, 1.0)
+        colors.append(rl.Color(int(red * 255), int(green * 255), int(blue * 255), int(alpha * 255)))
+      return Gradient(start=(0.0, 1.0), end=(0.0, 0.0), colors=colors, stops=[0.0, 0.5, 1.0])
+    except Exception:
       return None
-    cs = sm['carState']
-    lead = sm['radarState'].leadOne
-    if not (cs.cruiseState.enabled and not cs.gasPressed and lead.present and cs.brake < 0.5):
-      return None
-    plan_accel = float(sm['longitudinalPlan'].aTarget)
-    if plan_accel >= 0.0:
-      return None
-    strength = min(1.0, max(0.0, -plan_accel / 2.0))
-    hue = (112.0 * (1.0 - strength)) / 360.0
-    lightness = 0.68 - 0.2 * strength
-    alphas = (0.4 + 0.3 * strength, 0.35 + 0.25 * strength, 0.1 + 0.3 * strength)
-    colors = []
-    for alpha in alphas:
-      red, green, blue = colorsys.hls_to_rgb(hue, lightness, 1.0)
-      colors.append(rl.Color(int(red * 255), int(green * 255), int(blue * 255), int(alpha * 255)))
-    return Gradient(start=(0.0, 1.0), end=(0.0, 0.0), colors=colors, stops=[0.0, 0.5, 1.0])
 
   def _draw_lead_indicator(self):
     # Draw lead vehicles if available
