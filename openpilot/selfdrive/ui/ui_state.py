@@ -257,6 +257,9 @@ class UIState:
         self.has_longitudinal_control = self.params.get_bool("AlphaLongitudinalEnabled")
       else:
         self.has_longitudinal_control = self.CP.openpilotLongitudinalControl
+    # Look only. Does not turn on longitudinal control.
+    if self.params.get_bool("LongScreen"):
+      self.has_longitudinal_control = True
 
     self.recording_audio = self.params.get_bool("RecordAudio") and self.started
     self.is_metric = self.params.get_bool("IsMetric")
